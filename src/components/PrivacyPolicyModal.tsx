@@ -13,7 +13,8 @@ import {
   AlertTriangle,
   Sparkles,
   Database,
-  Flame
+  Flame,
+  Award
 } from 'lucide-react';
 import { triggerHaptic } from '../lib/telegram';
 
@@ -28,7 +29,7 @@ interface PolicyArticle {
   id: string;
   badge: string;
   title: string;
-  tone: 'amber' | 'rose' | 'emerald' | 'sky';
+  tone: 'indigo' | 'amber' | 'rose' | 'emerald' | 'sky';
   body: string;
   bullets: string[];
 }
@@ -68,18 +69,18 @@ const LANGUAGES: { code: Language; label: string; flag: string }[] = [
 const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
   en: {
     title: 'Privacy Policy & Risk Charter',
-    subtitle: 'Official Venture Disclosure, Non-Refund Policy & Community Compact of GRMF Fi',
+    subtitle: 'Official Venture Disclosure, TGE Priority Allocation & Community Compact of GRMF Fi',
     version: 'v3.2 Charter',
     auditBadge: 'Official Policy',
     closeBtn: 'I Understand & Agree to the Privacy Policy',
     bannerTag: 'Executive Transparency Pledge',
     bannerEffective: 'Effective: 2026 – 2027',
-    bannerTitle: 'Radical Honesty: The Path to Light, Venture Risks & Shared Destiny',
+    bannerTitle: 'On-Chain Contributor Priority, Venture Risks & Shared Destiny',
     bannerBody:
-      'By accessing or participating in the GRMF Fi ecosystem, you explicitly acknowledge that this project is an ambitious, real-world Web3 venture that holds the potential to succeed and emerge into the light, or encounter obstacles and fail. In the event of failure, no funds or contributions are refunded. For this project to triumph, both the project founders must work with relentless seriousness and the community must stand united in strong solidarity.',
+      'By accessing or participating in the GRMF Fi ecosystem, you acknowledge that users who actively participate with verified on-chain TON transactions will receive the largest token allocation share during official listing (TGE). Furthermore, you acknowledge that this project is a real-world Web3 venture that may either succeed and emerge into the light or encounter obstacles and fail (with no refunds in case of failure), and that true victory requires serious work from the founders alongside strong community solidarity.',
     kpis: {
-      outcomeLabel: 'Venture Outcome',
-      outcomeValue: 'Success or Failure',
+      outcomeLabel: 'On-Chain Contributors',
+      outcomeValue: 'Largest Listing Share',
       refundLabel: 'Failure Refund Policy',
       refundValue: '0% Non-Refundable',
       teamLabel: 'Founders’ Duty',
@@ -89,8 +90,21 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
     },
     articles: [
       {
+        id: 'onchain-priority',
+        badge: 'ARTICLE 01 • LISTING & TGE PRIORITY ALLOCATION',
+        title: 'Maximum Listing Share for On-Chain Transaction Participants',
+        tone: 'indigo',
+        body:
+          'GRMF Fi operates on a verifiable Proof-of-Contribution economic model. Users who actively support and participate in the protocol through real on-chain TON transactions—including Public Presale purchases, Airdrop Multiplier Boosters, On-Chain Verification Passes, and Daily Check-Ins—are mathematically guaranteed to receive the largest allocation share, highest multiplier weight, and priority distribution privileges during the official Token Generation Event (TGE) and exchange listing.',
+        bullets: [
+          'Dominant Allocation Weight: Wallets with verified on-chain TON transactions are placed in the Tier-1 priority distribution pool with up to 6.5x higher token weight than standard free accounts.',
+          '100% Instant TGE Unlock & Early Trading: On-chain contributors enjoy accelerated or immediate 100% token unlock at listing without multi-month vesting delays.',
+          'Cryptographic Proof-of-Support: Every TON transaction hash is permanently indexed on-chain, directly increasing your wallet’s final snapshot share upon listing.'
+        ]
+      },
+      {
         id: 'venture-outcome',
-        badge: 'ARTICLE 01 • VENTURE VIABILITY',
+        badge: 'ARTICLE 02 • VENTURE VIABILITY',
         title: 'Project Outcome: Potential to Emerge into the Light or Fail',
         tone: 'amber',
         body:
@@ -103,7 +117,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'non-refundable',
-        badge: 'ARTICLE 02 • STRICT NO-REFUND POLICY',
+        badge: 'ARTICLE 03 • STRICT NO-REFUND POLICY',
         title: 'Finality of Contributions & Non-Refundability in Case of Failure',
         tone: 'rose',
         body:
@@ -116,7 +130,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'shared-responsibility',
-        badge: 'ARTICLE 03 • DUAL PILLAR OF VICTORY',
+        badge: 'ARTICLE 04 • DUAL PILLAR OF VICTORY',
         title: 'Founders’ Serious Commitment & Community Solidarity',
         tone: 'emerald',
         body:
@@ -129,7 +143,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'data-privacy',
-        badge: 'ARTICLE 04 • DATA PRIVACY & NON-CUSTODIAL SECURITY',
+        badge: 'ARTICLE 05 • DATA PRIVACY & NON-CUSTODIAL SECURITY',
         title: 'User Privacy, Telegram Telemetry & Wallet Protection',
         tone: 'sky',
         body:
@@ -146,18 +160,18 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
   },
   ar: {
     title: 'سياسة الخصوصية وميثاق المخاطر',
-    subtitle: 'الميثاق الرسمي للشفافية، وسياسة عدم الاسترداد، ومسؤولية النجاح المشتركة في GRMF Fi',
+    subtitle: 'الميثاق الرسمي لأولوية الإدراج، وسياسة عدم الاسترداد، ومسؤولية النجاح المشتركة في GRMF Fi',
     version: 'الإصدار v3.2',
     auditBadge: 'وثيقة رسمية معتمدة',
     closeBtn: 'قرأت وأوافق على سياسة الخصوصية والمخاطر',
     bannerTag: 'ميثاق الصراحة والشفافية المطلقة',
     bannerEffective: 'ساري المفعول: 2026 – 2027',
-    bannerTitle: 'الشفافية الكاملة: احتمالية نجاح المشروع أو فشله والمصير المشترك',
+    bannerTitle: 'أولوية المشاركين بالمعاملات عند الإدراج، ومخاطر المشروع، والمصير المشترك',
     bannerBody:
-      'بدخولك ومشاركتك في منظومة GRMF Fi، فإنك تقر بعلمك التام بأن هذا المشروع هو مبادرة Web3 طموحة يمكن لها أن تنجح وتخرج إلى النور بقوة، ويمكن لها أيضاً أن تواجه تحديات وتفشل. وفي حالة فشل المشروع لا يتم استرجاع الأموال المدفوعة بأي حال. إن نجاح المشروع وخروجه إلى النور يتطلب من أصحاب المشروع العمل بأقصى درجات الجدية، كما يتطلب من المجتمع التكاتف والوقوف صفاً واحداً.',
+      'بدخولك ومشاركتك في منظومة GRMF Fi، فإنك تقر بعلمك بأن المستخدمين الذين شاركوا بمعاملات حقيقية على الشبكة سيكون لهم النصيب الأكبر والأولوية القصوى أثناء الإدراج الرسمي (TGE). كما تقر بأن هذا المشروع قابل للنجاح والخروج إلى النور وقابل أيضاً للفشل (مع عدم استرجاع الأموال في حالة الفشل)، وأن نجاحه يتطلب العمل الجاد من أصحاب المشروع إلى جانب تكاتف المجتمع صفاً واحداً.',
     kpis: {
-      outcomeLabel: 'احتمالات المصير',
-      outcomeValue: 'النجاح أو الفشل',
+      outcomeLabel: 'المشاركون بالمعاملات',
+      outcomeValue: 'النصيب الأكبر عند الإدراج',
       refundLabel: 'استرجاع الأموال عند الفشل',
       refundValue: '0% لا يتم الاسترجاع',
       teamLabel: 'واجب أصحاب المشروع',
@@ -167,8 +181,21 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
     },
     articles: [
       {
+        id: 'onchain-priority',
+        badge: 'البند 01 • الأولوية والنصيب الأكبر أثناء الإدراج (TGE)',
+        title: 'تخصيص الحصة الأكبر للمستخدمين المشاركين بمعاملات على الشبكة',
+        tone: 'indigo',
+        body:
+          'يعتمد بروتوكول GRMF Fi نظام التوزيع العادل القائم على إثبات المساهمة الفعلية (Proof-of-Contribution). وبموجب هذا الميثاق، فإن المستخدمين الذين قاموا بالمشاركة ودعم المنظومة عبر معاملات حقيقية على شبكة TON (بما في ذلك المشاركة في البيع المسبق Presale، وتفعيل بطاقات معززات التوزيع Boosters، وتوثيق المحفظة، وتسجيل الدخول اليومي على السلسلة) سيكون لهم النصيب الأكبر، والوزن التخصيصي الأعلى، والأولوية المطلقة في استلام وتداول العملة أثناء الإدراج الرسمي (TGE).',
+        bullets: [
+          'الحصة العظمى من التوزيع: المحافظ التي نفذت معاملات موثقة على شبكة TON تُدرج في الفئة الأولى (Tier-1 Priority Pool) وتحصل على مضاعفة لحصتها تصل إلى 6.5x مقارنة بالحسابات المجانية.',
+          'فك القفل الفوري وأولوية التداول: يتمتع المشاركون بالمعاملات بميزة فتح أرصدتهم بنسبة 100% فور الإدراج دون فترات تجميد، مع أولوية السحب والتداول المبكر على المنصات.',
+          'توثيق المساهمة على البلوكشين: يتم تسجيل كل معاملة TON تلقائياً في سجل اللقطة النهائية (Snapshot)، مما يضمن ارتفاع نصيب المحفظة بشكل مباشر ومضمون عند الإدراج.'
+        ]
+      },
+      {
         id: 'venture-outcome',
-        badge: 'البند 01 • مصير المشروع واحتمالاته',
+        badge: 'البند 02 • مصير المشروع واحتمالاته',
         title: 'شفافية المصير: إمكانية نجاح المشروع وخروجه إلى النور أو فشله',
         tone: 'amber',
         body:
@@ -181,7 +208,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'non-refundable',
-        badge: 'البند 02 • سياسة عدم استرجاع الأموال',
+        badge: 'البند 03 • سياسة عدم استرجاع الأموال',
         title: 'نهائية المعاملات وعدم استرجاع الأموال في حالة فشل المشروع',
         tone: 'rose',
         body:
@@ -194,7 +221,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'shared-responsibility',
-        badge: 'البند 03 • ركيزتا النجاح والخروج إلى النور',
+        badge: 'البند 04 • ركيزتا النجاح والخروج إلى النور',
         title: 'جدية أصحاب المشروع وتكاتف المجتمع صفاً واحداً',
         tone: 'emerald',
         body:
@@ -207,7 +234,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'data-privacy',
-        badge: 'البند 04 • خصوصية البيانات وأمان المحافظ',
+        badge: 'البند 05 • خصوصية البيانات وأمان المحافظ',
         title: 'حماية بيانات المستخدمين والمحافظ غير الاحتجازية (Non-Custodial)',
         tone: 'sky',
         body:
@@ -224,18 +251,18 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
   },
   ru: {
     title: 'Политика конфиденциальности и рисков',
-    subtitle: 'Официальная декларация прозрачности, политика невозврата и устав сообщества GRMF Fi',
+    subtitle: 'Официальная декларация приоритета на листинге, невозврата средств и устава GRMF Fi',
     version: 'Версия v3.2',
     auditBadge: 'Официальный устав',
     closeBtn: 'Я понимаю и принимаю Политику конфиденциальности',
     bannerTag: 'Декларация полной прозрачности',
     bannerEffective: 'Действует: 2026 – 2027',
-    bannerTitle: 'Абсолютная честность: шанс на успех, риски неудачи и общая ответственность',
+    bannerTitle: 'Приоритет участников с транзакциями, риски проекта и общая ответственность',
     bannerBody:
-      'Участвуя в экосистеме GRMF Fi, вы подтверждаете, что это амбициозный Web3-проект, который может как добиться успеха и выйти в свет, так и столкнуться с трудностями и потерпеть неудачу. В случае неудачи проекта вложенные средства не возвращаются. Для достижения успеха необходимы как максимальная серьезность и труд основателей проекта, так и крепкая сплоченность всего сообщества.',
+      'Участвуя в экосистеме GRMF Fi, вы подтверждаете, что пользователи, совершавшие ончейн-транзакции в сети TON, получат наибольшую долю токенов при официальном листинге (TGE). Вы также осознаете, что проект может как добиться успеха и выйти в свет, так и потерпеть неудачу (без возврата средств), а для победы необходимы серьезный труд основателей и сплоченность сообщества.',
     kpis: {
-      outcomeLabel: 'Исход проекта',
-      outcomeValue: 'Успех или Неудача',
+      outcomeLabel: 'Участники с транзакциями',
+      outcomeValue: 'Наибольшая доля TGE',
       refundLabel: 'Возврат при неудаче',
       refundValue: '0% Без возврата',
       teamLabel: 'Долг основателей',
@@ -245,8 +272,21 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
     },
     articles: [
       {
+        id: 'onchain-priority',
+        badge: 'СТАТЬЯ 01 • ПРИОРИТЕТ И НАИБОЛЬШАЯ ДОЛЯ НА ЛИСТИНГЕ (TGE)',
+        title: 'Максимальная аллокация для участников с ончейн-транзакциями',
+        tone: 'indigo',
+        body:
+          'Протокол GRMF Fi построен на модели доказательства реального вклада (Proof-of-Contribution). Пользователи, которые активно поддержали экосистему реальными транзакциями в блокчейне TON (включая участие в Пресейле, покупку бустеров распределения, ончейн-верификацию и ежедневные чек-ины), гарантированно получат наибольшую долю токенов, максимальный мультипликатор и приоритет при официальном листинге (TGE).',
+        bullets: [
+          'Максимальный вес распределения: Кошельки с подтвержденными транзакциями TON попадают в пул первого уровня (Tier-1) с увеличением доли до 6.5x по сравнению с обычными аккаунтами.',
+          '100% разблокировка на TGE и ранние торги: Участники с ончейн-транзакциями получают мгновенный разлок токенов при листинге без многомесячных задержек вестинга.',
+          'Ончейн-фиксация вклада: Каждая транзакция в сети TON навсегда записывается в финальный снэпшот, напрямую увеличивая итоговый баланс кошелька на листинге.'
+        ]
+      },
+      {
         id: 'venture-outcome',
-        badge: 'СТАТЬЯ 01 • ПЕРСПЕКТИВЫ И РИСКИ ПРОЕКТА',
+        badge: 'СТАТЬЯ 02 • ПЕРСПЕКТИВЫ И РИСКИ ПРОЕКТА',
         title: 'Жизнеспособность проекта: выход в свет или риск неудачи',
         tone: 'amber',
         body:
@@ -259,7 +299,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'non-refundable',
-        badge: 'СТАТЬЯ 02 • ПОЛИТИКА НЕВОЗВРАТА СРЕДСТВ',
+        badge: 'СТАТЬЯ 03 • ПОЛИТИКА НЕВОЗВРАТА СРЕДСТВ',
         title: 'Окончательность транзакций и отсутствие возврата при неудаче',
         tone: 'rose',
         body:
@@ -272,7 +312,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'shared-responsibility',
-        badge: 'СТАТЬЯ 03 • ДВА СТОЛПА УСПЕХА',
+        badge: 'СТАТЬЯ 04 • ДВА СТОЛПА УСПЕХА',
         title: 'Серьезная работа основателей и сплоченность сообщества',
         tone: 'emerald',
         body:
@@ -285,7 +325,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'data-privacy',
-        badge: 'СТАТЬЯ 04 • КОНФИДЕНЦИАЛЬНОСТЬ И БЕЗОПАСНОСТЬ',
+        badge: 'СТАТЬЯ 05 • КОНФИДЕНЦИАЛЬНОСТЬ И БЕЗОПАСНОСТЬ',
         title: 'Защита данных и некастодиальная архитектура кошельков',
         tone: 'sky',
         body:
@@ -302,18 +342,18 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
   },
   fa: {
     title: 'سیاست حفظ حریم خصوصی و منشور ریسک',
-    subtitle: 'منشور رسمی شفافیت، سیاست عدم استرداد وجه و میثاق همبستگی جامعه GRMF Fi',
+    subtitle: 'منشور رسمی اولویت در لیستینگ، سیاست عدم استرداد وجه و میثاق همبستگی جامعه GRMF Fi',
     version: 'نسخه v3.2',
     auditBadge: 'منشور رسمی',
     closeBtn: 'سیاست حریم خصوصی و ریسک را مطالعه کردم و می‌پذیرم',
     bannerTag: 'میثاق شفافیت و صداقت مطلق',
     bannerEffective: 'معتبر در: ۲۰۲۶ – ۲۰۲۷',
-    bannerTitle: 'صداقت کامل: احتمال موفقیت و به ثمر نشستن پروژه یا شکست آن',
+    bannerTitle: 'سهم حداکثری مشارکت‌کنندگان با تراکنش، ریسک‌های پروژه و سرنوشت مشترک',
     bannerBody:
-      'با ورود و مشارکت در اکوسیستم GRMF Fi، شما صراحتاً می‌پذیرید که این پروژه یک ابتکار جاه‌طلبانه Web3 است که هم پتانسیل موفقیت بزرگ و خروج به سوی نور را دارد و هم ممکن است با چالش‌ها مواجه شده و شکست بخورد. در صورت شکست پروژه، هیچ‌گونه وجهی مسترد نخواهد شد. موفقیت این پروژه نیازمند کار بسیار جدی از سوی صاحبان پروژه و همچنین همبستگی و اتحاد قدرتمند جامعه است.',
+      'با ورود و مشارکت در اکوسیستم GRMF Fi، شما آگاه هستید کاربرانی که با انجام تراکنش‌های واقعی روی شبکه TON در پروژه مشارکت کرده‌اند، بیشترین سهم و بالاترین اولویت را در زمان لیست شدن رسمی (TGE) دریافت خواهند کرد. همچنین می‌پذیرید که این پروژه ممکن است به موفقیت بزرگ دست یابد یا با شکست مواجه شود (بدون بازگشت وجه در صورت شکست) و پیروزی نهایی نیازمند کار جدی صاحبان پروژه و همبستگی جامعه است.',
     kpis: {
-      outcomeLabel: 'سرنوشت پروژه',
-      outcomeValue: 'موفقیت یا شکست',
+      outcomeLabel: 'مشارکت‌کنندگان با تراکنش',
+      outcomeValue: 'بیشترین سهم در لیستینگ',
       refundLabel: 'بازگشت وجه در صورت شکست',
       refundValue: '0% غیرقابل استرداد',
       teamLabel: 'وظیفه صاحبان پروژه',
@@ -323,8 +363,21 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
     },
     articles: [
       {
+        id: 'onchain-priority',
+        badge: 'بند ۰۱ • اولویت و بیشترین سهم در زمان لیستینگ (TGE)',
+        title: 'اختصاص بزرگ‌ترین سهم توکن به کاربران دارای تراکنش روی شبکه',
+        tone: 'indigo',
+        body:
+          'پروتکل GRMF Fi بر پایه مدل اقتصادی اثبات مشارکت واقعی (Proof-of-Contribution) عمل می‌کند. بر اساس این منشور، کاربرانی که از طریق انجام تراکنش‌های واقعی روی شبکه TON (شامل شرکت در پیش‌فروش Presale، فعال‌سازی کارت‌های بوستر ایردراپ، تایید کیف‌پول و چک-این روزانه) در اکوسیستم مشارکت کرده‌اند، به صورت تضمینی بیشترین سهم تخصیص توکن، بالاترین ضریب پاداش و اولویت ویژه را در زمان لیست شدن رسمی (TGE) دریافت خواهند کرد.',
+        bullets: [
+          'بیشترین وزن تخصیص در لیستینگ: کیف‌پول‌های دارای تراکنش تاییدشده در شبکه TON در استخر اولویت سطح یک (Tier-1) قرار گرفته و تا 6.5 برابر سهم بیشتری نسبت به حساب‌های عادی دریافت می‌کنند.',
+          'آزادسازی ۱۰۰٪ آنی و معامله زودهنگام: مشارکت‌کنندگان دارای تراکنش از امتیاز آزادسازی فوری ۱۰۰٪ توکن‌ها در لحظه لیستینگ بدون دوره قفل چندماهه برخوردار می‌شوند.',
+          'ثبت دائمی مشارکت در اسنپ‌شات: هر تراکنش TON به طور مستقیم در اسنپ‌شات نهایی ثبت شده و سهم کیف‌پول کاربر را در هنگام عرضه رسمی به شکل چشمگیری افزایش می‌دهد.'
+        ]
+      },
+      {
         id: 'venture-outcome',
-        badge: 'بند ۰۱ • سرنوشت و احتمالات پروژه',
+        badge: 'بند ۰۲ • سرنوشت و احتمالات پروژه',
         title: 'شفافیت سرنوشت: امکان موفقیت و شکوفایی پروژه یا شکست آن',
         tone: 'amber',
         body:
@@ -337,7 +390,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'non-refundable',
-        badge: 'بند ۰۲ • سیاست قطعی عدم استرداد وجه',
+        badge: 'بند ۰۳ • سیاست قطعی عدم استرداد وجه',
         title: 'نهایی بودن تراکنش‌ها و عدم بازگشت وجه در صورت شکست پروژه',
         tone: 'rose',
         body:
@@ -350,7 +403,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'shared-responsibility',
-        badge: 'بند ۰۳ • دو رکن اصلی پیروزی پروژه',
+        badge: 'بند ۰۴ • دو رکن اصلی پیروزی پروژه',
         title: 'جدیت صاحبان پروژه و همبستگی یکپارچه جامعه',
         tone: 'emerald',
         body:
@@ -363,7 +416,7 @@ const TRANSLATIONS: Record<Language, PrivacyPolicyTranslation> = {
       },
       {
         id: 'data-privacy',
-        badge: 'بند ۰۴ • حریم خصوصی داده‌ها و امنیت کیف‌پول',
+        badge: 'بند ۰۵ • حریم خصوصی داده‌ها و امنیت کیف‌پول',
         title: 'حفاظت از اطلاعات کاربران و معماری غیرحضانتی (Non-Custodial)',
         tone: 'sky',
         body:
@@ -391,6 +444,13 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
 
   const getToneStyles = (tone: PolicyArticle['tone']) => {
     switch (tone) {
+      case 'indigo':
+        return {
+          cardBorder: 'border-indigo-300/90 ring-2 ring-indigo-500/10',
+          badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-200/70',
+          bulletColor: 'text-indigo-600'
+        };
       case 'rose':
         return {
           cardBorder: 'border-rose-200/90',
@@ -425,6 +485,8 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
 
   const getSectionIcon = (id: string) => {
     switch (id) {
+      case 'onchain-priority':
+        return <Award className="w-4 h-4" />;
       case 'venture-outcome':
         return <Flame className="w-4 h-4" />;
       case 'non-refundable':
