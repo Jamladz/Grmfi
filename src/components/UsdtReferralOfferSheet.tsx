@@ -66,13 +66,9 @@ export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
 
   if (typeof document === 'undefined') return null;
 
-  const totalReferrals = Math.max(
-    Number(userProfile?.referralsCount) || 0,
-    Number(userProfile?.inviteCount) || 0,
-    Number(userProfile?.flashInvite5NewCount) || 0,
-    Array.isArray(userProfile?.invitedUsers) ? userProfile.invitedUsers.length : 0
-  );
-  const progressCount = Math.min(5, totalReferrals);
+  // Strictly count ONLY new referrals invited during this 3 USDT offer (0/5 for existing users)
+  const newOfferReferrals = Math.max(0, Number(userProfile?.usdtOffer5NewCount) || 0);
+  const progressCount = Math.min(5, newOfferReferrals);
   const isClaimed =
     claimSuccess ||
     userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed' ||
@@ -237,7 +233,7 @@ export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
               </div>
             </div>
 
-            {/* Center Reward Hero & 5/5 Progress */}
+            {/* Center Reward Hero & 5/5 New Friends Progress */}
             <div className="relative z-10 flex flex-col items-center text-center my-auto py-2">
               <div className="w-14 h-14 rounded-full bg-white p-1.5 shadow-lg mb-2.5 flex items-center justify-center">
                 <img
@@ -258,7 +254,7 @@ export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
               </div>
 
               <p className="text-xs text-emerald-100/90 font-medium mt-1 max-w-xs">
-                Invite <strong className="text-white font-extrabold">5/5 friends</strong> to receive <strong className="text-white font-extrabold">3 USDT</strong> directly in your Profile USDT Offer Vault.
+                Invite <strong className="text-white font-extrabold">5/5 new friends</strong> to receive <strong className="text-white font-extrabold">3 USDT</strong>. Previous referrals are not counted.
               </p>
 
               {/* 5-Slot Progress Card */}
@@ -266,10 +262,10 @@ export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
                 <div className="flex items-center justify-between text-xs mb-2">
                   <span className="font-bold text-emerald-100 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-emerald-300" />
-                    <span>Referral Progress</span>
+                    <span>New Friends Progress</span>
                   </span>
                   <span className="font-mono tabular-nums font-extrabold text-white">
-                    {progressCount} / 5 Friends
+                    {progressCount} / 5 New Friends
                   </span>
                 </div>
 

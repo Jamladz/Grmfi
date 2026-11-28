@@ -71,10 +71,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const inviteCount = Math.max(
     Number(userProfile?.referralsCount) || 0,
     Number(userProfile?.inviteCount) || 0,
-    Number(userProfile?.flashInvite5NewCount) || 0,
     Array.isArray(userProfile?.invitedUsers) ? userProfile.invitedUsers.length : 0
   );
-  const usdtOfferProgress = Math.min(5, inviteCount);
+  // Strictly count ONLY new friends invited during the 3 USDT offer (existing referrals are not counted)
+  const usdtOfferProgress = Math.min(5, Math.max(0, Number(userProfile?.usdtOffer5NewCount) || 0));
   const usdtOfferBalance = Math.max(0, Number(userProfile?.usdtOfferBalance) || 0);
   const isUsdtOfferClaimed =
     userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed' ||
@@ -217,7 +217,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="flex items-center gap-1.5 text-emerald-100 font-medium">
             <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             <span>
-              5/5 Referrals Offer:{' '}
+              New Referrals:{' '}
               <strong className="font-mono tabular-nums text-white font-extrabold">
                 {usdtOfferProgress}/5
               </strong>
