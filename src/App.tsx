@@ -1109,8 +1109,13 @@ function App() {
     setActiveView(nextView);
   };
 
+  const isUsdtOfferDone =
+    userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed' ||
+    Boolean(userProfile?.usdtOffer5Claimed);
+
   const shouldShowUsdtOffer =
     isUsdtOfferOpen &&
+    !isUsdtOfferDone &&
     !showWelcomeModal &&
     !referralBonusModal?.show &&
     !isWalletOpen &&

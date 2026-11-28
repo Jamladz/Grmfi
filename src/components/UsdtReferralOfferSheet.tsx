@@ -23,35 +23,22 @@ interface UsdtReferralOfferSheetProps {
 }
 
 const BOT_MINIAPP_BASE_URL = 'https://t.me/Grmf_fibot/Grmf';
-const OFFER_SHOW_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
 const USDT_LOGO_URL = 'https://cryptologos.cc/logos/tether-usdt-logo.png';
 
-export function shouldOpenUsdtOffer24h(userId?: string, userProfile?: any): boolean {
-  try {
-    if (userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed') {
-      return false;
-    }
-    const now = Date.now();
-    const key = userId ? `grmf_usdt_offer_24h_${userId}` : 'grmf_usdt_offer_24h_default';
-    const localSaved = Number(localStorage.getItem(key)) || 0;
-    const profileSaved = Number(userProfile?.lastUsdtOfferShownAt) || 0;
-    const lastShown = Math.max(localSaved, profileSaved);
-    if (lastShown > 0 && now - lastShown < OFFER_SHOW_COOLDOWN_MS) {
-      return false;
-    }
-    return true;
-  } catch {
-    return true;
-  }
+export function isUsdtOfferCompleted(userProfile?: any): boolean {
+  return (
+    userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed' ||
+    Boolean(userProfile?.usdtOffer5Claimed)
+  );
 }
 
-export function markUsdtOfferShown24h(userId?: string): void {
-  try {
-    const now = Date.now();
-    const key = userId ? `grmf_usdt_offer_24h_${userId}` : 'grmf_usdt_offer_24h_default';
-    localStorage.setItem(key, String(now));
-    localStorage.setItem('grmf_usdt_offer_24h_default', String(now));
-  } catch {}
+export function shouldOpenUsdtOffer24h(_userId?: string, userProfile?: any): boolean {
+  // Show on EVERY app open until the user completes 5/5 referrals and claims the offer
+  return !isUsdtOfferCompleted(userProfile);
+}
+
+export function markUsdtOfferShown24h(_userId?: string): void {
+  // Intentionally no cooldown so the offer appears on every app launch until completed
 }
 
 export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
