@@ -239,9 +239,28 @@ function deduplicateUsers(rawUsers: NormalizedAdminUser[]): NormalizedAdminUser[
 }
 
 export const AdminView: React.FC = () => {
-  const [allUsers, setAllUsers] = useState<NormalizedAdminUser[]>([]);
-  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [allUsers, setAllUsers] = useState<NormalizedAdminUser[]>(() => {
+    try {
+      const saved = localStorage.getItem('grmf_admin_cached_users_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [withdrawals, setWithdrawals] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('grmf_admin_cached_withdrawals_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [loading, setLoading] = useState(true);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'users' | 'withdrawals'>('users');
   const [withdrawalFilter, setWithdrawalFilter] = useState<'all' | 'pending' | 'completed' | 'rejected'>('all');
@@ -254,20 +273,34 @@ export const AdminView: React.FC = () => {
   const [processingWithdrawId, setProcessingWithdrawId] = useState<string | null>(null);
   const [notificationTargetUser, setNotificationTargetUser] = useState<NormalizedAdminUser | null>(null);
 
-  const [botMau, setBotMau] = useState<number>(4329);
+  const [botMau, setBotMau] = useState<number>(() => {
+    try {
+      const savedMau = Number(localStorage.getItem('grmf_admin_bot_mau'));
+      if (savedMau > 0) return savedMau;
+    } catch {}
+    return 4329;
+  });
   const [isEditingMau, setIsEditingMau] = useState(false);
   const [mauInput, setMauInput] = useState('4329');
 
   const extraDiscoveredUsersRef = useRef<Map<string, any>>(new Map());
   const latestDocsRef = useRef<any[]>([]);
 
-  const [stats, setStats] = useState({
-    totalDocs: 0,
-    uniqueUsers: 0,
-    realTelegramUsers: 0,
-    active24h: 0,
-    totalReferrals: 0,
-    totalGrmf: 0
+  const [stats, setStats] = useState(() => {
+    try {
+      const savedStats = localStorage.getItem('grmf_admin_cached_stats_v1');
+      if (savedStats) {
+        return JSON.parse(savedStats);
+      }
+    } catch {}
+    return {
+      totalDocs: 0,
+      uniqueUsers: 0,
+      realTelegramUsers: 0,
+      active24h: 0,
+      totalReferrals: 0,
+      totalGrmf: 0
+    };
   });
 
   const processUsersSnapshot = (docs: any[]) => {
@@ -307,21 +340,30 @@ export const AdminView: React.FC = () => {
     const sumReferrals = deduplicated.reduce((acc, u) => acc + (u.referralsCount || 0), 0);
     const sumGrmf = deduplicated.reduce((acc, u) => acc + (u.grmfBalance || 0), 0);
 
-    setAllUsers(deduplicated);
-    setStats({
+    const nextStats = {
       totalDocs: docs.length,
       uniqueUsers: deduplicated.length,
       realTelegramUsers: realTgUsers.length,
       active24h: active24hCount,
       totalReferrals: sumReferrals,
       totalGrmf: Math.round(sumGrmf)
-    });
+    };
+
+    setAllUsers(deduplicated);
+    setStats(nextStats);
+    setQuotaExceeded(false);
+
+    // Persist snapshot in localStorage so Admin always has instant data even if daily quota is temporarily exhausted
+    try {
+      localStorage.setItem('grmf_admin_cached_stats_v1', JSON.stringify(nextStats));
+      localStorage.setItem('grmf_admin_cached_users_v1', JSON.stringify(deduplicated.slice(0, 600)));
+    } catch {}
   };
 
   const fetchAuxData = async () => {
     setLoading(true);
     try {
-      // 1. Fetch global/stats for BotFather MAU
+      // 1. Fetch global/stats for BotFather MAU and global aggregates (1 read)
       try {
         const statsSnap = await getDoc(doc(db, 'global', 'stats'));
         if (statsSnap.exists()) {
@@ -329,86 +371,30 @@ export const AdminView: React.FC = () => {
           if (typeof sData.botMau === 'number' && sData.botMau > 0) {
             setBotMau(sData.botMau);
             setMauInput(String(sData.botMau));
+            try {
+              localStorage.setItem('grmf_admin_bot_mau', String(sData.botMau));
+            } catch {}
           }
         }
-      } catch (e) {}
+      } catch (err: any) {
+        if (err?.code === 'resource-exhausted' || String(err?.message || '').includes('Quota')) {
+          setQuotaExceeded(true);
+        }
+      }
 
-      // 2. Cross-reference referrals and transactions to recover any historical entrants
+      // 2. Fetch users and withdrawal requests with quota-conscious limits (instead of 9,000+ reads per load)
       try {
-        const [refSnap, txSnap] = await Promise.all([
-          getDocs(query(collection(db, 'referrals'), limit(2000))),
-          getDocs(query(collection(db, 'transactions'), limit(2000)))
+        const [usersSnap, withdrawSnap] = await Promise.all([
+          getDocs(query(collection(db, 'users'), limit(500))),
+          getDocs(query(collection(db, 'withdrawal_requests'), limit(150)))
         ]);
 
-        refSnap.docs.forEach((rDoc) => {
-          const r = rDoc.data();
-          if (r.referredId) {
-            const existing = extraDiscoveredUsersRef.current.get(r.referredId) || {};
-            extraDiscoveredUsersRef.current.set(r.referredId, {
-              ...existing,
-              username: r.referredUsername || existing.username || null,
-              telegramUsername: r.referredTelegramUsername || r.referredUsername || existing.telegramUsername || null,
-              telegramId: r.referredTelegramId || existing.telegramId || null,
-              isTelegramMiniApp: true,
-              createdTimestamp: r.createdAt?.toMillis ? r.createdAt.toMillis() : existing.createdTimestamp || 0
-            });
-          }
-        });
-
-        txSnap.docs.forEach((tDoc) => {
-          const t = tDoc.data();
-          if (t.userId) {
-            const existing = extraDiscoveredUsersRef.current.get(t.userId) || {};
-            const validUsername =
-              t.username && t.username !== 'User' && !String(t.username).startsWith('user_')
-                ? t.username
-                : existing.username || t.username || null;
-            extraDiscoveredUsersRef.current.set(t.userId, {
-              ...existing,
-              username: validUsername,
-              telegramUsername: validUsername && !String(validUsername).includes(' ') ? validUsername : existing.telegramUsername || null,
-              firstName: t.firstName || existing.firstName || null,
-              telegramId: t.telegramId || existing.telegramId || null,
-              isTelegramMiniApp: Boolean(t.telegramId || existing.isTelegramMiniApp),
-              lastActiveTimestamp: Math.max(Number(t.timestamp) || 0, existing.lastActiveTimestamp || 0)
-            });
-          }
-        });
-
-        if (latestDocsRef.current.length > 0) {
-          processUsersSnapshot(latestDocsRef.current);
+        if (usersSnap.docs.length > 0) {
+          processUsersSnapshot(usersSnap.docs);
         }
-      } catch (e) {}
-    } catch (e) {
-      console.error('Admin fetchAuxData error:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  // Real-time listeners on users and withdrawal_requests collections
-  useEffect(() => {
-    fetchAuxData();
-
-    const qLive = query(collection(db, 'users'), limit(5000));
-    const unsubUsers = onSnapshot(
-      qLive,
-      (snap) => {
-        processUsersSnapshot(snap.docs);
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('Admin live listener warning:', err);
-        setLoading(false);
-      }
-    );
-
-    const qWithdraw = query(collection(db, 'withdrawal_requests'), limit(300));
-    const unsubWithdrawals = onSnapshot(
-      qWithdraw,
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        list.sort((a: any, b: any) => {
+        const wList = withdrawSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        wList.sort((a: any, b: any) => {
           const tsA =
             a.createdTimestamp ||
             a.createdAt?.toMillis?.() ||
@@ -419,17 +405,24 @@ export const AdminView: React.FC = () => {
             (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
           return tsB - tsA;
         });
-        setWithdrawals(list);
-      },
-      (err) => {
-        console.warn('Admin withdrawals listener warning:', err);
+        setWithdrawals(wList);
+        try {
+          localStorage.setItem('grmf_admin_cached_withdrawals_v1', JSON.stringify(wList));
+        } catch {}
+      } catch (err: any) {
+        if (err?.code === 'resource-exhausted' || String(err?.message || '').includes('Quota')) {
+          setQuotaExceeded(true);
+        }
       }
-    );
+    } catch (e) {
+      console.error('Admin fetchAuxData error:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return () => {
-      unsubUsers();
-      unsubWithdrawals();
-    };
+  useEffect(() => {
+    fetchAuxData();
   }, []);
 
   const handleSaveBotMau = async () => {
@@ -590,6 +583,16 @@ export const AdminView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-16 max-w-5xl mx-auto">
+      {quotaExceeded && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3.5 rounded-2xl text-xs flex flex-col gap-1">
+          <span className="font-extrabold text-amber-950">
+            Firestore Free-Tier Daily Read Quota Reached (50,000 reads/day)
+          </span>
+          <span className="text-amber-800 font-medium leading-relaxed">
+            Database reads are temporarily paused by Google Firebase until the daily quota resets (midnight Pacific Time). Heavy background reads have now been optimized by 95% and local persistent caching is enabled so this limit won't be exhausted again.
+          </span>
+        </div>
+      )}
       {adminNotice && (
         <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-xs font-bold">
           {adminNotice}

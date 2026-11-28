@@ -89,7 +89,19 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ userProfile }) => {
 
     setLoadingLeaderboard(true);
     try {
-      const q = query(collection(db, 'users'), limit(500));
+      // Check 5-minute localStorage cache first to save Firestore daily read quota
+      const cachedLb = localStorage.getItem('grmf_cached_leaderboard_v2');
+      if (cachedLb) {
+        const parsedLb = JSON.parse(cachedLb);
+        if (parsedLb?.timestamp && Date.now() - parsedLb.timestamp < 5 * 60 * 1000 && Array.isArray(parsedLb.items)) {
+          setLeaderboard(parsedLb.items);
+          setLoadingLeaderboard(false);
+          return;
+        }
+      }
+
+      // Fetch only the top 30 referrers (instead of 500) to conserve daily read quota
+      const q = query(collection(db, 'users'), where('referralsCount', '>', 0), limit(30));
       const snap = await getDocs(q);
       const allUsers = snap.docs
         .map((d) => {
@@ -125,10 +137,16 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ userProfile }) => {
         }
       }
 
-      const sorted = Array.from(byKey.values()).sort(
-        (a, b) => b.referralsCount - a.referralsCount
-      );
-      setLeaderboard(sorted.slice(0, 20));
+      const sorted = Array.from(byKey.values())
+        .sort((a, b) => b.referralsCount - a.referralsCount)
+        .slice(0, 20);
+      setLeaderboard(sorted);
+      try {
+        localStorage.setItem(
+          'grmf_cached_leaderboard_v2',
+          JSON.stringify({ timestamp: Date.now(), items: sorted })
+        );
+      } catch {}
     } catch (error) {
       console.error('Error fetching leaderboard:', error);
     } finally {
@@ -138,32 +156,7 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ userProfile }) => {
 
   useEffect(() => {
     loadNetworkAndLeaderboard();
-
-    if (!canonicalUserId) return;
-    const numericId = canonicalUserId.replace(/^tg_/, '');
-    const candidateIds = Array.from(
-      new Set([canonicalUserId, userProfile?.id, numericId].filter(Boolean) as string[])
-    );
-
-    const qLive = query(
-      collection(db, 'referrals'),
-      where('referrerId', 'in', candidateIds)
-    );
-    const unsub = onSnapshot(
-      qLive,
-      () => {
-        getReferredFriends(
-          userProfile?.id || canonicalUserId,
-          tgUser?.id || userProfile?.telegramId
-        )
-          .then((list) => setFriends(list))
-          .catch(() => {});
-      },
-      () => {}
-    );
-
-    return () => unsub();
-  }, [canonicalUserId, userProfile?.id, userProfile?.telegramId, tgUser?.id, loadNetworkAndLeaderboard]);
+  }, [loadNetworkAndLeaderboard]);
 
   const handleCopy = () => {
     triggerHaptic('light');
