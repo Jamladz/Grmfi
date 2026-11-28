@@ -452,6 +452,7 @@ export const AdminView: React.FC = () => {
     setProcessingWithdrawId(reqItem.id);
     try {
       const nowTs = Date.now();
+      const currencySymbol = String(reqItem.currency || 'GRMF').toUpperCase();
       await updateDoc(doc(db, 'withdrawal_requests', reqItem.id), {
         status,
         updatedAt: serverTimestamp(),
@@ -459,17 +460,27 @@ export const AdminView: React.FC = () => {
         ...(status === 'completed' ? { completedAt: serverTimestamp(), completedTimestamp: nowTs } : {})
       });
 
-      // If rejected, refund the presale balance back to the user's Presale Vault
+      // If rejected, refund the balance back to the appropriate vault (USDT Offer Vault or Presale GRMF Vault)
       if (status === 'rejected' && reqItem.userId && Number(reqItem.amount) > 0) {
-        await setDoc(
-          doc(db, 'users', reqItem.userId),
-          {
-            presaleBalances: {
-              GRMF: increment(Number(reqItem.amount))
-            }
-          },
-          { merge: true }
-        ).catch(() => {});
+        if (currencySymbol === 'USDT') {
+          await setDoc(
+            doc(db, 'users', reqItem.userId),
+            {
+              usdtOfferBalance: increment(Number(reqItem.amount))
+            },
+            { merge: true }
+          ).catch(() => {});
+        } else {
+          await setDoc(
+            doc(db, 'users', reqItem.userId),
+            {
+              presaleBalances: {
+                GRMF: increment(Number(reqItem.amount))
+              }
+            },
+            { merge: true }
+          ).catch(() => {});
+        }
       }
 
       setWithdrawals((prev) =>
@@ -478,8 +489,8 @@ export const AdminView: React.FC = () => {
       triggerHaptic('success');
       setAdminNotice(
         status === 'completed'
-          ? `Withdrawal #${String(reqItem.id).slice(0, 6).toUpperCase()} confirmed as sent (${Number(reqItem.amount || 0).toLocaleString()} GRMF).`
-          : `Withdrawal #${String(reqItem.id).slice(0, 6).toUpperCase()} declined and refunded to user vault.`
+          ? `Withdrawal #${String(reqItem.id).slice(0, 6).toUpperCase()} confirmed as sent (${Number(reqItem.amount || 0).toLocaleString()} ${currencySymbol}).`
+          : `Withdrawal #${String(reqItem.id).slice(0, 6).toUpperCase()} declined and refunded (${Number(reqItem.amount || 0).toLocaleString()} ${currencySymbol}).`
       );
       setTimeout(() => setAdminNotice(null), 4000);
     } catch (e) {
@@ -1048,6 +1059,8 @@ export const AdminView: React.FC = () => {
                   w.userId;
                 const tgIdLabel = matchedUser?.telegramId || w.telegramId || null;
                 const amountNum = Number(w.amount) || 0;
+                const currencySymbol = String(w.currency || 'GRMF').toUpperCase();
+                const isUsdtWithdraw = currencySymbol === 'USDT';
                 const tonEquivalent = (amountNum / 500).toFixed(2);
                 const isCopied = copiedWalletReqId === w.id;
                 const isProcessingThis = processingWithdrawId === w.id;
@@ -1061,12 +1074,18 @@ export const AdminView: React.FC = () => {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="flex items-baseline gap-2 font-mono tabular-nums">
-                          <span className="text-lg font-extrabold text-slate-900">
-                            {amountNum.toLocaleString()} {w.currency || 'GRMF'}
+                          <span className={`text-lg font-extrabold ${isUsdtWithdraw ? 'text-[#0E7A5F]' : 'text-slate-900'}`}>
+                            {isUsdtWithdraw ? amountNum.toFixed(2) : amountNum.toLocaleString()} {currencySymbol}
                           </span>
-                          <span className="text-xs font-bold text-[#0088CC]">
-                            · ≈ {tonEquivalent} TON
-                          </span>
+                          {isUsdtWithdraw ? (
+                            <span className="text-xs font-bold text-[#0E7A5F]">
+                              · 5/5 Referral Offer Reward
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-[#0088CC]">
+                              · ≈ {tonEquivalent} TON
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center flex-wrap gap-1.5 text-xs text-slate-500 mt-1">
                           <span className="font-bold text-slate-800">{userLabel}</span>
@@ -1107,7 +1126,7 @@ export const AdminView: React.FC = () => {
                     <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <span className="text-[11px] font-bold text-slate-400 block mb-1">
-                          Recipient TON Wallet Address (Send {amountNum.toLocaleString()} GRMF)
+                          Recipient TON Wallet Address (Send {isUsdtWithdraw ? amountNum.toFixed(2) : amountNum.toLocaleString()} {currencySymbol})
                         </span>
                         <span className="text-xs font-mono font-bold text-slate-900 break-all block">
                           {w.recipientAddress || '—'}
@@ -1150,7 +1169,7 @@ export const AdminView: React.FC = () => {
                           <span>
                             {isProcessingThis
                               ? 'Confirming...'
-                              : `Confirm Withdrawal Sent (${amountNum.toLocaleString()} GRMF)`}
+                              : `Confirm Withdrawal Sent (${isUsdtWithdraw ? amountNum.toFixed(2) : amountNum.toLocaleString()} ${currencySymbol})`}
                           </span>
                         </button>
                         <button

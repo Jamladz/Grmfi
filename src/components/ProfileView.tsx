@@ -1,12 +1,24 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { User, Shield, Wallet, ChevronRight, Trophy, Zap, Star, FileText } from 'lucide-react';
+import {
+  User,
+  Shield,
+  Wallet,
+  ChevronRight,
+  Trophy,
+  Zap,
+  Star,
+  FileText,
+  ArrowUpRight,
+  Users
+} from 'lucide-react';
 import { TOKENS } from '../data/tokens';
 import { Token } from '../types';
 import { AchievementsModal } from './AchievementsModal';
 import { RanksModal } from './RanksModal';
 import { WhitepaperModal } from './WhitepaperModal';
 import { TokenAssetSheet } from './TokenAssetSheet';
+import { UsdtOfferWithdrawSheet } from './UsdtOfferWithdrawSheet';
 import { HomeScreenShortcutMenuItem } from './HomeScreenShortcutMenuItem';
 import { TelegramWriteAccessMenuItem } from './TelegramWriteAccessMenuItem';
 import { getUserTotalXp, getUserLevelInfo } from '../lib/levelSystem';
@@ -18,19 +30,24 @@ interface ProfileViewProps {
   isAdmin?: boolean;
   onOpenAdmin?: () => void;
   onSelectTokenForSwap?: (symbol: string) => void;
+  onOpenUsdtOfferSheet?: () => void;
 }
+
+const USDT_LOGO_URL = 'https://cryptologos.cc/logos/tether-usdt-logo.png';
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   balances,
   userProfile,
   isAdmin,
   onOpenAdmin,
-  onSelectTokenForSwap
+  onSelectTokenForSwap,
+  onOpenUsdtOfferSheet
 }) => {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isRanksOpen, setIsRanksOpen] = useState(false);
   const [isWhitepaperOpen, setIsWhitepaperOpen] = useState(false);
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
+  const [isUsdtWithdrawOpen, setIsUsdtWithdrawOpen] = useState(false);
 
   const rawUsername = userProfile?.username || userProfile?.telegramUsername || 'user';
   const displayUsername = rawUsername.startsWith('@') ? rawUsername : `@${rawUsername}`;
@@ -51,7 +68,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const levelInfo = getUserLevelInfo(totalXp);
   const { currentRank, nextRank, isMaxLevel, progressPercentage, xpCurrentLevel, xpNeededForNext } = levelInfo;
 
-  const inviteCount = Math.max(userProfile?.referralsCount || 0, userProfile?.inviteCount || 0, userProfile?.invitedUsers?.length || 0);
+  const inviteCount = Math.max(
+    Number(userProfile?.referralsCount) || 0,
+    Number(userProfile?.inviteCount) || 0,
+    Number(userProfile?.flashInvite5NewCount) || 0,
+    Array.isArray(userProfile?.invitedUsers) ? userProfile.invitedUsers.length : 0
+  );
+  const usdtOfferProgress = Math.min(5, inviteCount);
+  const usdtOfferBalance = Math.max(0, Number(userProfile?.usdtOfferBalance) || 0);
+  const isUsdtOfferClaimed =
+    userProfile?.taskProgress?.usdt_invite_5_offer?.status === 'claimed' ||
+    Boolean(userProfile?.usdtOffer5Claimed);
+
   const realGrmf = userProfile?.realBalances?.GRMF || 0;
   const taskProgress = userProfile?.taskProgress || {};
   const completedTasksCount = Object.values(taskProgress).filter((t: any) => t?.status === 'completed' || t?.status === 'claimed').length;
@@ -70,36 +98,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const readyCount = checkUnlocked.filter(item => item.unlocked && !claimedMap[item.id]).length;
 
-  const openRanksSheet = () => {
-    triggerHaptic('light');
+  const closeAllProfileSheets = () => {
     setIsAchievementsOpen(false);
+    setIsRanksOpen(false);
     setIsWhitepaperOpen(false);
     setSelectedToken(null);
+    setIsUsdtWithdrawOpen(false);
+  };
+
+  const openRanksSheet = () => {
+    triggerHaptic('light');
+    closeAllProfileSheets();
     setIsRanksOpen(true);
   };
 
   const openAchievementsSheet = () => {
     triggerHaptic('light');
-    setIsRanksOpen(false);
-    setIsWhitepaperOpen(false);
-    setSelectedToken(null);
+    closeAllProfileSheets();
     setIsAchievementsOpen(true);
   };
 
   const openWhitepaperSheet = () => {
     triggerHaptic('light');
-    setIsRanksOpen(false);
-    setIsAchievementsOpen(false);
-    setSelectedToken(null);
+    closeAllProfileSheets();
     setIsWhitepaperOpen(true);
   };
 
   const openTokenSheet = (token: Token) => {
     triggerHaptic('light');
-    setIsRanksOpen(false);
-    setIsAchievementsOpen(false);
-    setIsWhitepaperOpen(false);
+    closeAllProfileSheets();
     setSelectedToken(token);
+  };
+
+  const openUsdtWithdrawSheet = () => {
+    triggerHaptic('light');
+    closeAllProfileSheets();
+    setIsUsdtWithdrawOpen(true);
   };
 
   return (
@@ -136,6 +170,76 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <span className="text-slate-300">·</span>
             <span className="font-mono tabular-nums text-[#0088CC] font-bold">{totalXp.toLocaleString()} XP</span>
           </p>
+        </div>
+      </div>
+
+      {/* Tether USDT Green Referral Offer Balance & Withdraw Card */}
+      <div className="bg-gradient-to-br from-[#0E7A5F] via-[#0B664F] to-[#084B3A] text-white rounded-3xl p-5 border border-emerald-400/30 shadow-md relative overflow-hidden">
+        <div className="absolute -top-12 -right-12 w-36 h-36 bg-[#26A17B]/30 rounded-full blur-2xl pointer-events-none" />
+
+        <div className="relative z-10 flex items-center justify-between gap-3 mb-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-white p-1.5 shadow-sm flex items-center justify-center shrink-0">
+              <img
+                src={USDT_LOGO_URL}
+                alt="USDT"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[11px] font-extrabold text-emerald-200 block">
+                USDT Referral Offer Vault
+              </span>
+              <div className="flex items-baseline gap-1.5 font-mono tabular-nums mt-0.5">
+                <span className="text-2xl font-extrabold text-white tracking-tight">
+                  {usdtOfferBalance.toFixed(2)}
+                </span>
+                <span className="text-xs font-extrabold text-emerald-200">
+                  USDT
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={openUsdtWithdrawSheet}
+            className="shrink-0 min-h-[42px] px-4 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#0B664F] font-extrabold text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+          >
+            <ArrowUpRight className="w-4 h-4" />
+            <span>Withdraw</span>
+          </button>
+        </div>
+
+        {/* Bottom Status Bar inside the Green Card */}
+        <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 text-emerald-100 font-medium">
+            <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <span>
+              5/5 Referrals Offer:{' '}
+              <strong className="font-mono tabular-nums text-white font-extrabold">
+                {usdtOfferProgress}/5
+              </strong>
+            </span>
+          </div>
+
+          {!isUsdtOfferClaimed && onOpenUsdtOfferSheet ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onOpenUsdtOfferSheet();
+              }}
+              className="text-[11px] font-extrabold text-emerald-200 hover:text-white underline cursor-pointer"
+            >
+              {usdtOfferProgress >= 5 ? 'Claim +3.00 USDT' : 'View 3 USDT Offer'}
+            </button>
+          ) : (
+            <span className="text-[11px] font-bold text-emerald-200">
+              {isUsdtOfferClaimed ? '+3.00 USDT Unlocked' : 'Reward: 3.00 USDT'}
+            </span>
+          )}
         </div>
       </div>
 
@@ -279,6 +383,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           />
         )}
       </div>
+
+      <UsdtOfferWithdrawSheet
+        isOpen={isUsdtWithdrawOpen}
+        availableUsdt={usdtOfferBalance}
+        userProfile={userProfile}
+        onClose={() => setIsUsdtWithdrawOpen(false)}
+      />
 
       <TokenAssetSheet
         token={selectedToken}

@@ -55,7 +55,7 @@ import { PresaleHub } from './components/PresaleHub';
 import { SettingsModal } from './components/SettingsModal';
 import { WhitepaperModal } from './components/WhitepaperModal';
 import { AddToHomeScreenSheet } from './components/AddToHomeScreenSheet';
-import { SpecialOfferSheet, shouldOpenSpecialOffer24h, markSpecialOfferShown24h } from './components/SpecialOfferSheet';
+import { UsdtReferralOfferSheet, shouldOpenUsdtOffer24h, markUsdtOfferShown24h } from './components/UsdtReferralOfferSheet';
 import { triggerHaptic, initTelegramFullScreen, getTelegramUser, isStrictAdminUser } from './lib/telegram';
 import { Users, ShieldAlert, Gift, Rocket } from 'lucide-react';
 
@@ -205,7 +205,6 @@ function App() {
   const [selectingSide, setSelectingSide] = useState<'from' | 'to' | null>(null);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   const [isWhitepaperOpen, setIsWhitepaperOpen] = useState(false);
-  const [openFlashMissionOnLoad, setOpenFlashMissionOnLoad] = useState(false);
   const [txState, setTxState] = useState<TransactionState>('idle');
   const [txHash, setTxHash] = useState<string | null>(null);
   const [appError, setAppError] = useState<string | null>(null);
@@ -265,9 +264,8 @@ function App() {
     } : { id: initialDocId };
   });
 
-  // Show the 5-Friends Special Offer sheet at most once every 24 hours per user
-  const [isSpecialOfferOpen, setIsSpecialOfferOpen] = useState<boolean>(() =>
-    shouldOpenSpecialOffer24h(initialDocId, userProfile)
+  const [isUsdtOfferOpen, setIsUsdtOfferOpen] = useState<boolean>(() =>
+    shouldOpenUsdtOffer24h(initialDocId, userProfile)
   );
 
   const [balances, setBalances] = useState<Record<string, number>>(() => {
@@ -1047,14 +1045,14 @@ function App() {
     setIsSettingsOpen(false);
     setIsWhitepaperOpen(false);
     setIsTokenSelectOpen(false);
-    setIsSpecialOfferOpen(false);
+    setIsUsdtOfferOpen(false);
   };
 
   const openWalletSheet = () => {
     setIsSettingsOpen(false);
     setIsWhitepaperOpen(false);
     setIsTokenSelectOpen(false);
-    setIsSpecialOfferOpen(false);
+    setIsUsdtOfferOpen(false);
     setIsWalletOpen(true);
   };
 
@@ -1062,7 +1060,7 @@ function App() {
     setIsWalletOpen(false);
     setIsWhitepaperOpen(false);
     setIsTokenSelectOpen(false);
-    setIsSpecialOfferOpen(false);
+    setIsUsdtOfferOpen(false);
     setIsSettingsOpen(true);
   };
 
@@ -1070,7 +1068,7 @@ function App() {
     setIsWalletOpen(false);
     setIsSettingsOpen(false);
     setIsTokenSelectOpen(false);
-    setIsSpecialOfferOpen(false);
+    setIsUsdtOfferOpen(false);
     setIsWhitepaperOpen(true);
   };
 
@@ -1078,7 +1076,7 @@ function App() {
     setIsWalletOpen(false);
     setIsSettingsOpen(false);
     setIsWhitepaperOpen(false);
-    setIsSpecialOfferOpen(false);
+    setIsUsdtOfferOpen(false);
     setSelectingSide(side);
     setIsTokenSelectOpen(true);
   };
@@ -1088,8 +1086,8 @@ function App() {
     setActiveView(nextView);
   };
 
-  const shouldShowSpecialOffer =
-    isSpecialOfferOpen &&
+  const shouldShowUsdtOffer =
+    isUsdtOfferOpen &&
     !showWelcomeModal &&
     !referralBonusModal?.show &&
     !isWalletOpen &&
@@ -1101,7 +1099,7 @@ function App() {
   const isAnyOverlayOpen =
     showWelcomeModal ||
     Boolean(referralBonusModal?.show) ||
-    shouldShowSpecialOffer ||
+    shouldShowUsdtOffer ||
     isWalletOpen ||
     isSettingsOpen ||
     isWhitepaperOpen ||
@@ -1214,8 +1212,6 @@ function App() {
               <TasksView 
                 userProfile={userProfile} 
                 setActiveView={switchView}
-                initialOpenFlashMission={openFlashMissionOnLoad}
-                onClearInitialFlashMission={() => setOpenFlashMissionOnLoad(false)}
                 onSelectSwapPair={(toSymbol: string) => {
                   const grmfToken = TOKENS.find(t => t.symbol === 'GRMF') || TOKENS[0];
                   const targetToken = TOKENS.find(t => t.symbol.toUpperCase() === toSymbol.toUpperCase());
@@ -1262,6 +1258,7 @@ function App() {
                 userProfile={userProfile} 
                 isAdmin={isAdmin}
                 onOpenAdmin={() => switchView('admin')}
+                onOpenUsdtOfferSheet={() => setIsUsdtOfferOpen(true)}
                 onSelectTokenForSwap={(symbol) => {
                   const matched = TOKENS.find((t) => t.symbol === symbol);
                   if (matched) {
@@ -1488,19 +1485,18 @@ function App() {
         onClose={() => setIsWhitepaperOpen(false)}
       />
 
-      <SpecialOfferSheet
-        isOpen={shouldShowSpecialOffer}
-        onClose={() => {
-          markSpecialOfferShown24h(userProfile?.id);
-          setIsSpecialOfferOpen(false);
-        }}
-        onGoToMission={() => {
-          markSpecialOfferShown24h(userProfile?.id);
-          setIsSpecialOfferOpen(false);
-          setOpenFlashMissionOnLoad(true);
-          switchView('tasks');
-        }}
+      <UsdtReferralOfferSheet
+        isOpen={shouldShowUsdtOffer}
         userProfile={userProfile}
+        onClose={() => {
+          markUsdtOfferShown24h(userProfile?.id);
+          setIsUsdtOfferOpen(false);
+        }}
+        onOpenProfileVault={() => {
+          markUsdtOfferShown24h(userProfile?.id);
+          setIsUsdtOfferOpen(false);
+          switchView('profile');
+        }}
       />
 
       {!isAnyOverlayOpen && (
