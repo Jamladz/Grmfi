@@ -289,6 +289,45 @@ async function startServer() {
   });
 
   /**
+   * POST /api/telegram/bot-token
+   * Allows the Admin to delete (clear) or update the stored Telegram Bot Token anytime.
+   */
+  app.post("/api/telegram/bot-token", async (req, res) => {
+    try {
+      const { action, botToken: newBotToken } = req.body || {};
+      if (action === "delete" || !newBotToken || !String(newBotToken).trim()) {
+        cachedBotToken = null;
+        try {
+          await setDoc(
+            doc(serverDb, "global", "bot_config"),
+            { botToken: "", updatedAt: Date.now() },
+            { merge: true }
+          );
+        } catch {}
+        return res.json({ ok: true, deleted: true });
+      }
+
+      const clean = String(newBotToken).trim();
+      if (!clean.includes(":")) {
+        return res.status(400).json({ ok: false, error: "Invalid Bot Token format" });
+      }
+
+      cachedBotToken = clean;
+      try {
+        await setDoc(
+          doc(serverDb, "global", "bot_config"),
+          { botToken: clean, updatedAt: Date.now() },
+          { merge: true }
+        );
+      } catch {}
+
+      return res.json({ ok: true, saved: true });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to update bot token" });
+    }
+  });
+
+  /**
    * POST /api/telegram/write-access
    * 1. Validates Telegram "initData" securely on the server via HMAC-SHA256.
    * 2. Never trusts initDataUnsafe or an unverified client-provided permission status.

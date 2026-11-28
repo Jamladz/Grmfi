@@ -164,6 +164,16 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
     }
   }, [user?.id]);
 
+  useEffect(() => {
+    const onTokenSync = (e: any) => {
+      const nextToken = typeof e?.detail === 'string' ? e.detail : '';
+      setSavedBotToken(nextToken);
+      setBotTokenInput(nextToken);
+    };
+    window.addEventListener('grmf_bot_token_changed', onTokenSync);
+    return () => window.removeEventListener('grmf_bot_token_changed', onTokenSync);
+  }, []);
+
   if (typeof document === 'undefined') return null;
 
   const handleSaveBotToken = async (tokenValue: string) => {
@@ -172,10 +182,19 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
       setFeedback({ type: 'error', text: 'Invalid BotFather token format (expected 123456:ABC-DEF...).' });
       return false;
     }
+    triggerHaptic('success');
     setSavedBotToken(clean);
     setShowBotTokenSetup(false);
     try {
       localStorage.setItem('grmf_admin_bot_token', clean);
+      window.dispatchEvent(new CustomEvent('grmf_bot_token_changed', { detail: clean }));
+    } catch {}
+    try {
+      await fetch('/api/telegram/bot-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', botToken: clean })
+      });
     } catch {}
     try {
       await setDoc(
@@ -184,7 +203,33 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
         { merge: true }
       );
     } catch {}
+    setFeedback({ type: 'success', text: 'Telegram Bot Token saved successfully.' });
     return true;
+  };
+
+  const handleDeleteBotToken = async () => {
+    triggerHaptic('medium');
+    setSavedBotToken('');
+    setBotTokenInput('');
+    try {
+      localStorage.removeItem('grmf_admin_bot_token');
+      window.dispatchEvent(new CustomEvent('grmf_bot_token_changed', { detail: '' }));
+    } catch {}
+    try {
+      await fetch('/api/telegram/bot-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', botToken: '' })
+      });
+    } catch {}
+    try {
+      await setDoc(
+        doc(db, 'global', 'bot_config'),
+        { botToken: '', updatedAt: Date.now() },
+        { merge: true }
+      );
+    } catch {}
+    setFeedback({ type: 'success', text: 'Telegram Bot Token removed. You can add a new token anytime.' });
   };
 
   const handleSendIndividualNotification = async () => {
@@ -401,23 +446,25 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
             {/* Scrollable Form & Live Preview */}
             <div className="flex-1 overflow-y-auto no-scrollbar py-3 flex flex-col gap-3">
-              {/* One-Time Bot Token Link Box (Shown automatically if TELEGRAM_BOT_TOKEN is not yet set) */}
+              {/* Bot Token Manager Box (Save, Replace, or Delete Token Anytime) */}
               {showBotTokenSetup && (
                 <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
                       <KeyRound className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Link Telegram Bot Token (@BotFather)</span>
+                      <span>Telegram Bot Token (@BotFather)</span>
                     </span>
-                    <span className="text-[10px] font-bold text-amber-700">Saved Once</span>
+                    <span className="text-[10px] font-bold text-amber-700">
+                      {savedBotToken ? 'Active · Can Replace or Delete' : 'No Token Linked'}
+                    </span>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <input
-                      type="password"
+                      type="text"
                       placeholder="Paste Bot Token (e.g. 7123456789:AAH...)"
                       value={botTokenInput}
                       onChange={(e) => setBotTokenInput(e.target.value)}
-                      className="flex-1 min-h-[38px] px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-amber-600"
+                      className="flex-1 min-w-[180px] min-h-[38px] px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-amber-600"
                     />
                     <button
                       type="button"
@@ -426,6 +473,15 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                     >
                       Save Token
                     </button>
+                    {(savedBotToken || botTokenInput) && (
+                      <button
+                        type="button"
+                        onClick={handleDeleteBotToken}
+                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
+                      >
+                        Delete Token
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

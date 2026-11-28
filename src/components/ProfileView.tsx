@@ -10,13 +10,15 @@ import {
   Star,
   FileText,
   ArrowUpRight,
-  Users
+  Users,
+  Scale
 } from 'lucide-react';
 import { TOKENS } from '../data/tokens';
 import { Token } from '../types';
 import { AchievementsModal } from './AchievementsModal';
 import { RanksModal } from './RanksModal';
 import { WhitepaperModal } from './WhitepaperModal';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { TokenAssetSheet } from './TokenAssetSheet';
 import { UsdtOfferWithdrawSheet } from './UsdtOfferWithdrawSheet';
 import { HomeScreenShortcutMenuItem } from './HomeScreenShortcutMenuItem';
@@ -46,6 +48,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isRanksOpen, setIsRanksOpen] = useState(false);
   const [isWhitepaperOpen, setIsWhitepaperOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
   const [isUsdtWithdrawOpen, setIsUsdtWithdrawOpen] = useState(false);
 
@@ -102,6 +105,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setIsAchievementsOpen(false);
     setIsRanksOpen(false);
     setIsWhitepaperOpen(false);
+    setIsPrivacyOpen(false);
     setSelectedToken(null);
     setIsUsdtWithdrawOpen(false);
   };
@@ -122,6 +126,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     triggerHaptic('light');
     closeAllProfileSheets();
     setIsWhitepaperOpen(true);
+  };
+
+  const openPrivacySheet = () => {
+    triggerHaptic('light');
+    closeAllProfileSheets();
+    setIsPrivacyOpen(true);
   };
 
   const openTokenSheet = (token: Token) => {
@@ -371,6 +381,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           meta="v3.2 • Official"
           onClick={openWhitepaperSheet}
         />
+        <MenuRow 
+          icon={<Scale className="w-4 h-4 text-emerald-600" />} 
+          label="Privacy Policy & Risk Charter" 
+          meta="EN • AR • RU • FA"
+          onClick={openPrivacySheet}
+        />
         {isAdmin && (
           <MenuRow 
             icon={<Shield className="w-4 h-4 text-rose-500" />} 
@@ -417,6 +433,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <WhitepaperModal
         isOpen={isWhitepaperOpen}
         onClose={() => setIsWhitepaperOpen(false)}
+      />
+
+      <PrivacyPolicyModal
+        isOpen={isPrivacyOpen}
+        onClose={() => setIsPrivacyOpen(false)}
       />
     </motion.div>
   );

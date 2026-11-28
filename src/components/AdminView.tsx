@@ -31,7 +31,9 @@ import {
   Copy,
   Check,
   Edit3,
-  Send
+  Send,
+  KeyRound,
+  Trash2
 } from 'lucide-react';
 import { AdminUserNotificationSheet } from './AdminUserNotificationSheet';
 
@@ -280,6 +282,22 @@ export const AdminView: React.FC = () => {
   const [notificationTargetUser, setNotificationTargetUser] = useState<NormalizedAdminUser | null>(null);
   const [directTgIdInput, setDirectTgIdInput] = useState('');
 
+  const [adminBotToken, setAdminBotToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem('grmf_admin_bot_token') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [botTokenDraft, setBotTokenDraft] = useState<string>(() => {
+    try {
+      return localStorage.getItem('grmf_admin_bot_token') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [isBotTokenPanelOpen, setIsBotTokenPanelOpen] = useState(false);
+
   const [botMau, setBotMau] = useState<number>(() => {
     try {
       const savedMau = Number(localStorage.getItem('grmf_admin_bot_mau'));
@@ -430,7 +448,93 @@ export const AdminView: React.FC = () => {
 
   useEffect(() => {
     fetchAuxData();
+
+    getDoc(doc(db, 'global', 'bot_config'))
+      .then((snap) => {
+        if (snap.exists()) {
+          const dbToken = snap.data()?.botToken;
+          if (typeof dbToken === 'string') {
+            setAdminBotToken(dbToken.trim());
+            setBotTokenDraft(dbToken.trim());
+            try {
+              if (dbToken.trim()) {
+                localStorage.setItem('grmf_admin_bot_token', dbToken.trim());
+              } else {
+                localStorage.removeItem('grmf_admin_bot_token');
+              }
+            } catch {}
+          }
+        }
+      })
+      .catch(() => {});
+
+    const onTokenSync = (e: any) => {
+      const nextToken = typeof e?.detail === 'string' ? e.detail : '';
+      setAdminBotToken(nextToken);
+      setBotTokenDraft(nextToken);
+    };
+    window.addEventListener('grmf_bot_token_changed', onTokenSync);
+    return () => window.removeEventListener('grmf_bot_token_changed', onTokenSync);
   }, []);
+
+  const handleSaveAdminBotToken = async () => {
+    const clean = botTokenDraft.trim();
+    if (!clean.includes(':')) {
+      triggerHaptic('error');
+      setAdminNotice('Invalid Bot Token format. Expected format: 123456789:ABC-DEF...');
+      setTimeout(() => setAdminNotice(null), 4000);
+      return;
+    }
+    triggerHaptic('success');
+    setAdminBotToken(clean);
+    setIsBotTokenPanelOpen(false);
+    try {
+      localStorage.setItem('grmf_admin_bot_token', clean);
+      window.dispatchEvent(new CustomEvent('grmf_bot_token_changed', { detail: clean }));
+    } catch {}
+    try {
+      await fetch('/api/telegram/bot-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', botToken: clean })
+      });
+    } catch {}
+    try {
+      await setDoc(
+        doc(db, 'global', 'bot_config'),
+        { botToken: clean, updatedAt: Date.now() },
+        { merge: true }
+      );
+    } catch {}
+    setAdminNotice('Telegram Bot Token saved and active.');
+    setTimeout(() => setAdminNotice(null), 3500);
+  };
+
+  const handleDeleteAdminBotToken = async () => {
+    triggerHaptic('medium');
+    setAdminBotToken('');
+    setBotTokenDraft('');
+    try {
+      localStorage.removeItem('grmf_admin_bot_token');
+      window.dispatchEvent(new CustomEvent('grmf_bot_token_changed', { detail: '' }));
+    } catch {}
+    try {
+      await fetch('/api/telegram/bot-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', botToken: '' })
+      });
+    } catch {}
+    try {
+      await setDoc(
+        doc(db, 'global', 'bot_config'),
+        { botToken: '', updatedAt: Date.now() },
+        { merge: true }
+      );
+    } catch {}
+    setAdminNotice('Telegram Bot Token deleted. You can add a new Bot Token anytime.');
+    setTimeout(() => setAdminNotice(null), 3500);
+  };
 
   const handleSaveBotMau = async () => {
     const parsed = parseInt(mauInput.replace(/[^0-9]/g, ''), 10);
@@ -607,36 +711,108 @@ export const AdminView: React.FC = () => {
       )}
 
       {/* Admin Header Card */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 bg-slate-900 rounded-2xl flex items-center justify-center text-white shrink-0">
-            <ShieldCheck className="w-5 h-5 text-[#0088CC]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                Admin Console
-              </h2>
-              <span className="text-[11px] font-bold text-[#0088CC] bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200/60">
-                @sekanedr_is
-              </span>
+      <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs flex flex-col gap-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 bg-slate-900 rounded-2xl flex items-center justify-center text-white shrink-0">
+              <ShieldCheck className="w-5 h-5 text-[#0088CC]" />
             </div>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Telegram Bot MAU ({effectiveBotMau.toLocaleString()}) · Live Firestore Sync
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
+                  Admin Console
+                </h2>
+                <span className="text-[11px] font-bold text-[#0088CC] bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200/60">
+                  @sekanedr_is
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Telegram Bot MAU ({effectiveBotMau.toLocaleString()}) · Live Firestore Sync
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setBotTokenDraft(adminBotToken);
+                setIsBotTokenPanelOpen(!isBotTokenPanelOpen);
+              }}
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border ${
+                adminBotToken
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+              }`}
+              title="Manage Telegram Bot Token (Save, Change, or Delete)"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>{adminBotToken ? 'Bot Token Active' : 'Set Bot Token'}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                triggerHaptic('light');
+                fetchAuxData();
+              }}
+              disabled={loading}
+              className="min-h-[40px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Sync Now</span>
+            </button>
           </div>
         </div>
-        <button
-          onClick={() => {
-            triggerHaptic('light');
-            fetchAuxData();
-          }}
-          disabled={loading}
-          className="min-h-[40px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Sync Now</span>
-        </button>
+
+        {/* Collapsible Bot Token Control Panel (Add / Replace / Delete Anytime) */}
+        {isBotTokenPanelOpen && (
+          <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[#0088CC]" />
+                <span>Telegram Bot Token Manager (@BotFather)</span>
+              </span>
+              <span className="text-[11px] font-bold text-slate-400">
+                {adminBotToken
+                  ? `Linked (${adminBotToken.slice(0, 8)}...${adminBotToken.slice(-4)})`
+                  : 'No Token Linked'}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                placeholder="Paste Telegram Bot Token (e.g. 7123456789:AAH...)"
+                value={botTokenDraft}
+                onChange={(e) => setBotTokenDraft(e.target.value)}
+                className="flex-1 min-h-[40px] px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#0088CC]"
+              />
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSaveAdminBotToken}
+                  className="flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition-all active:scale-95 cursor-pointer"
+                >
+                  Save Token
+                </button>
+
+                {(adminBotToken || botTokenDraft) && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAdminBotToken}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                    title="Delete current Bot Token"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Token</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Live Verified KPI Grid */}
