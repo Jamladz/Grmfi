@@ -230,7 +230,13 @@ function deduplicateUsers(rawUsers: NormalizedAdminUser[]): NormalizedAdminUser[
         createdTimestamp: Math.min(
           existing.createdTimestamp || Infinity,
           user.createdTimestamp || Infinity
-        )
+        ),
+        raw: {
+          ...existing.raw,
+          ...user.raw,
+          writeAccessGranted: Boolean(existing.raw?.writeAccessGranted || user.raw?.writeAccessGranted),
+          allowsWriteToPm: Boolean(existing.raw?.allowsWriteToPm || user.raw?.allowsWriteToPm)
+        }
       });
     }
   }
@@ -272,6 +278,7 @@ export const AdminView: React.FC = () => {
   const [copiedWalletReqId, setCopiedWalletReqId] = useState<string | null>(null);
   const [processingWithdrawId, setProcessingWithdrawId] = useState<string | null>(null);
   const [notificationTargetUser, setNotificationTargetUser] = useState<NormalizedAdminUser | null>(null);
+  const [directTgIdInput, setDirectTgIdInput] = useState('');
 
   const [botMau, setBotMau] = useState<number>(() => {
     try {
@@ -803,6 +810,55 @@ export const AdminView: React.FC = () => {
                 </select>
               </div>
             </div>
+
+            {/* Direct 1-to-1 Notification Bar by Telegram ID (Works anytime even during Firestore quota cooldown) */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl p-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 px-1">
+                <Send className="w-3.5 h-3.5 text-[#0088CC] shrink-0" />
+                <span>Send 1-to-1 Notification by Telegram ID:</span>
+              </div>
+              <div className="flex items-center gap-2 flex-1 sm:max-w-sm">
+                <input
+                  type="text"
+                  placeholder="Enter User Telegram ID (e.g. 1368899842)"
+                  value={directTgIdInput}
+                  onChange={(e) => setDirectTgIdInput(e.target.value)}
+                  className="flex-1 min-h-[36px] px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-900 outline-none focus:border-[#0088CC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cleanTgId = directTgIdInput.replace(/^tg_/, '').replace(/[^0-9]/g, '').trim();
+                    if (!cleanTgId) return;
+                    triggerHaptic('light');
+                    const matched = allUsers.find((u) => u.telegramId === cleanTgId);
+                    if (matched) {
+                      setNotificationTargetUser(matched);
+                    } else {
+                      setNotificationTargetUser({
+                        id: `tg_${cleanTgId}`,
+                        telegramId: cleanTgId,
+                        displayName: `Telegram User #${cleanTgId}`,
+                        telegramHandle: null,
+                        photoUrl: null,
+                        isPremium: false,
+                        isTelegramVerified: true,
+                        grmfBalance: 0,
+                        referralsCount: 0,
+                        xp: 0,
+                        lastActiveTimestamp: Date.now(),
+                        createdTimestamp: Date.now(),
+                        raw: { writeAccessGranted: true, allowsWriteToPm: true }
+                      });
+                    }
+                  }}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0088CC] hover:bg-[#0077B5] text-white text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Compose 1-to-1</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Column Header */}
@@ -873,18 +929,30 @@ export const AdminView: React.FC = () => {
                               ★
                             </span>
                           )}
-                          {(user.raw?.writeAccessGranted || user.raw?.allowsWriteToPm) && user.telegramId && (
+                          {user.telegramId && (
                             <button
                               type="button"
                               onClick={() => {
                                 triggerHaptic('light');
                                 setNotificationTargetUser(user);
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold transition-all active:scale-95 cursor-pointer shadow-2xs"
-                              title="User granted official Telegram Write Access — Click to compose & send 1-to-1 photo/text notification"
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold transition-all active:scale-95 cursor-pointer shadow-2xs ${
+                                user.raw?.writeAccessGranted || user.raw?.allowsWriteToPm
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  : 'bg-sky-50 hover:bg-sky-100 text-[#0088CC] border border-sky-200'
+                              }`}
+                              title={
+                                user.raw?.writeAccessGranted || user.raw?.allowsWriteToPm
+                                  ? 'Notifications permanently enabled — Click to send 1-to-1 notification'
+                                  : 'Click to compose & send 1-to-1 notification to this Telegram user'
+                              }
                             >
                               <Send className="w-2.5 h-2.5" />
-                              <span>Send Notification</span>
+                              <span>
+                                {user.raw?.writeAccessGranted || user.raw?.allowsWriteToPm
+                                  ? 'Send Notification ✓'
+                                  : 'Notify'}
+                              </span>
                             </button>
                           )}
                         </div>

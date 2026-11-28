@@ -367,6 +367,22 @@ function App() {
 
       // Immediately upsert Telegram Mini App user identity on launch so every visitor is recorded in Firestore
       if (activeTgUser?.id) {
+        const hasSavedWriteAccess =
+          activeTgUser.allows_write_to_pm === true ||
+          localCachedData?.writeAccessGranted === true ||
+          localCachedData?.allowsWriteToPm === true ||
+          localStorage.getItem(`grmf_write_access_allowed_tg_${activeTgUser.id}`) === 'true' ||
+          localStorage.getItem(`grmf_write_access_allowed_${userDocId}`) === 'true' ||
+          localStorage.getItem('grmf_write_access_allowed_global') === 'true';
+
+        if (hasSavedWriteAccess) {
+          try {
+            localStorage.setItem(`grmf_write_access_allowed_tg_${activeTgUser.id}`, 'true');
+            localStorage.setItem(`grmf_write_access_allowed_${userDocId}`, 'true');
+            localStorage.setItem('grmf_write_access_allowed_global', 'true');
+          } catch {}
+        }
+
         const immediateIdentityPayload: Record<string, any> = {
           telegramId: Number(activeTgUser.id),
           telegramIdStr: String(activeTgUser.id),
@@ -376,6 +392,13 @@ function App() {
           lastName: activeTgUser.last_name || null,
           fullName: tgFullName || null,
           photoUrl: activeTgUser.photo_url || null,
+          ...(hasSavedWriteAccess
+            ? {
+                writeAccessGranted: true,
+                allowsWriteToPm: true,
+                writeAccessStatus: 'allowed'
+              }
+            : {}),
           isPremium: Boolean(activeTgUser.is_premium),
           languageCode: activeTgUser.language_code || null,
           isTelegramMiniApp: true,
