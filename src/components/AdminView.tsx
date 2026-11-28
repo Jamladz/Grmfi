@@ -33,6 +33,7 @@ import {
   Edit3,
   Send
 } from 'lucide-react';
+import { AdminUserNotificationSheet } from './AdminUserNotificationSheet';
 
 interface NormalizedAdminUser {
   id: string;
@@ -244,14 +245,14 @@ export const AdminView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'users' | 'withdrawals'>('users');
   const [withdrawalFilter, setWithdrawalFilter] = useState<'all' | 'pending' | 'completed' | 'rejected'>('all');
-  const [userFilter, setUserFilter] = useState<'all' | 'telegram'>('all');
+  const [userFilter, setUserFilter] = useState<'all' | 'telegram' | 'pm_allowed'>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'referrals' | 'grmf' | 'newest'>('recent');
   const [visibleCount, setVisibleCount] = useState(150);
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedWalletReqId, setCopiedWalletReqId] = useState<string | null>(null);
   const [processingWithdrawId, setProcessingWithdrawId] = useState<string | null>(null);
-  const [sendingPmUserId, setSendingPmUserId] = useState<string | null>(null);
+  const [notificationTargetUser, setNotificationTargetUser] = useState<NormalizedAdminUser | null>(null);
 
   const [botMau, setBotMau] = useState<number>(4329);
   const [isEditingMau, setIsEditingMau] = useState(false);
@@ -522,14 +523,26 @@ export const AdminView: React.FC = () => {
     } catch (e) {}
   };
 
+  const pmAllowedUsersCount = useMemo(
+    () =>
+      allUsers.filter(
+        (u) => Boolean(u.telegramId) && Boolean(u.raw?.writeAccessGranted || u.raw?.allowsWriteToPm)
+      ).length,
+    [allUsers]
+  );
+
   // Filter and sort users client-side so zero users are ever dropped
   const filteredAndSortedUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     const baseList =
-      userFilter === 'telegram'
-        ? allUsers.filter((u) => u.isTelegramVerified)
-        : allUsers;
+      userFilter === 'pm_allowed'
+        ? allUsers.filter(
+            (u) => Boolean(u.telegramId) && Boolean(u.raw?.writeAccessGranted || u.raw?.allowsWriteToPm)
+          )
+        : userFilter === 'telegram'
+          ? allUsers.filter((u) => u.isTelegramVerified)
+          : allUsers;
 
     const searched = q
       ? baseList.filter(
@@ -739,11 +752,11 @@ export const AdminView: React.FC = () => {
               </div>
 
               {/* Filter & Sort Controls */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="flex bg-slate-200/70 p-0.5 rounded-xl">
                   <button
                     onClick={() => setUserFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                       userFilter === 'all'
                         ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -753,13 +766,25 @@ export const AdminView: React.FC = () => {
                   </button>
                   <button
                     onClick={() => setUserFilter('telegram')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                       userFilter === 'telegram'
                         ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     Telegram ({stats.realTelegramUsers})
+                  </button>
+                  <button
+                    onClick={() => setUserFilter('pm_allowed')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                      userFilter === 'pm_allowed'
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-emerald-700 hover:text-emerald-900'
+                    }`}
+                    title="Filter users who enabled official Telegram notifications"
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>Notifications Enabled ({pmAllowedUsersCount})</span>
                   </button>
                 </div>
 
@@ -848,46 +873,15 @@ export const AdminView: React.FC = () => {
                           {(user.raw?.writeAccessGranted || user.raw?.allowsWriteToPm) && user.telegramId && (
                             <button
                               type="button"
-                              disabled={sendingPmUserId === user.telegramId}
-                              onClick={async () => {
+                              onClick={() => {
                                 triggerHaptic('light');
-                                const rawInitData = getRawTelegramInitData();
-                                if (!rawInitData) {
-                                  setAdminNotice('Open Admin Console inside Telegram Mini App to send Bot API messages.');
-                                  setTimeout(() => setAdminNotice(null), 4000);
-                                  return;
-                                }
-                                setSendingPmUserId(user.telegramId);
-                                try {
-                                  const resp = await fetch('/api/telegram/send-message', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                      initData: rawInitData,
-                                      targetTelegramId: user.telegramId,
-                                      text: `🚀 <b>GRMF Fi Official Update</b>\n\nHello ${user.displayName}! Don't miss the limited-time +60,000 GRMF 5-Friends Referral Flash Offer inside the Mini App!`
-                                    })
-                                  });
-                                  const data = await resp.json();
-                                  if (resp.ok && data?.ok) {
-                                    triggerHaptic('success');
-                                    setAdminNotice(`Bot message sent to ${user.displayName} (#${user.telegramId})`);
-                                  } else {
-                                    triggerHaptic('error');
-                                    setAdminNotice(data?.error || 'Failed to send bot message');
-                                  }
-                                } catch (e) {
-                                  setAdminNotice('Network error while sending bot message');
-                                } finally {
-                                  setSendingPmUserId(null);
-                                  setTimeout(() => setAdminNotice(null), 4000);
-                                }
+                                setNotificationTargetUser(user);
                               }}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold hover:bg-emerald-100 transition-colors cursor-pointer"
-                              title="User granted write access — Click to send official Bot API message"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold transition-all active:scale-95 cursor-pointer shadow-2xs"
+                              title="User granted official Telegram Write Access — Click to compose & send 1-to-1 photo/text notification"
                             >
                               <Send className="w-2.5 h-2.5" />
-                              <span>{sendingPmUserId === user.telegramId ? 'Sending...' : 'PM Allowed'}</span>
+                              <span>Send Notification</span>
                             </button>
                           )}
                         </div>
@@ -1190,6 +1184,15 @@ export const AdminView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <AdminUserNotificationSheet
+        user={notificationTargetUser}
+        onClose={() => setNotificationTargetUser(null)}
+        onSuccess={(msg) => {
+          setAdminNotice(msg);
+          setTimeout(() => setAdminNotice(null), 4000);
+        }}
+      />
     </div>
   );
 };

@@ -149,14 +149,68 @@ async function probeBotWriteAccess(
 }
 
 /**
- * Sends a private message to a Telegram user using the official Telegram Bot API sendMessage method.
+ * Sends a private notification (text or photo with caption + inline Mini App button)
+ * to a single Telegram user using the official Telegram Bot API (sendPhoto or sendMessage).
  */
 async function sendTelegramBotMessage(
   telegramUserId: number | string,
   text: string,
-  botToken: string
+  botToken: string,
+  options?: {
+    photoUrl?: string;
+    buttonText?: string;
+    buttonUrl?: string;
+  }
 ): Promise<{ ok: boolean; messageId?: number; errorDescription?: string; errorCode?: number }> {
   try {
+    const cleanPhotoUrl = typeof options?.photoUrl === "string" ? options.photoUrl.trim() : "";
+    const cleanBtnText = typeof options?.buttonText === "string" && options.buttonText.trim()
+      ? options.buttonText.trim()
+      : "🚀 Open GRMF Fi Mini App";
+    const cleanBtnUrl = typeof options?.buttonUrl === "string" && options.buttonUrl.trim()
+      ? options.buttonUrl.trim()
+      : "https://t.me/Grmf_fibot/Grmf";
+
+    const replyMarkup = {
+      inline_keyboard: [
+        [
+          {
+            text: cleanBtnText,
+            url: cleanBtnUrl
+          }
+        ]
+      ]
+    };
+
+    // If a valid http(s) photoUrl is provided, use official Bot API sendPhoto
+    if (cleanPhotoUrl && /^https?:\/\/.+/i.test(cleanPhotoUrl)) {
+      const photoResponse = await fetch(
+        `https://api.telegram.org/bot${botToken.trim()}/sendPhoto`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: telegramUserId,
+            photo: cleanPhotoUrl,
+            caption: text,
+            parse_mode: "HTML",
+            reply_markup: replyMarkup
+          })
+        }
+      );
+      const photoData: any = await photoResponse.json();
+      if (photoResponse.ok && photoData?.ok) {
+        return { ok: true, messageId: photoData.result?.message_id };
+      }
+      // If sendPhoto failed due to bad image URL (400), return the exact Telegram error description
+      return {
+        ok: false,
+        errorCode: photoData?.error_code || photoResponse.status,
+        errorDescription: photoData?.description || `Telegram sendPhoto error (${photoResponse.status})`
+      };
+    }
+
+    // Default to official Bot API sendMessage with inline button
     const response = await fetch(
       `https://api.telegram.org/bot${botToken.trim()}/sendMessage`,
       {
@@ -166,7 +220,8 @@ async function sendTelegramBotMessage(
           chat_id: telegramUserId,
           text,
           parse_mode: "HTML",
-          disable_web_page_preview: false
+          disable_web_page_preview: false,
+          reply_markup: replyMarkup
         })
       }
     );
@@ -320,13 +375,14 @@ async function startServer() {
 
   /**
    * POST /api/telegram/send-message
-   * Sends a private message via the official Telegram Bot API "sendMessage" method
-   * ONLY to users who have granted write access permission in the database.
+   * Sends a 1-to-1 private notification (photo + caption + inline Mini App button)
+   * via the official Telegram Bot API ("sendPhoto" / "sendMessage")
+   * ONLY to a single user who has granted official write access permission.
    * Requires valid server-verified Telegram initData.
    */
   app.post("/api/telegram/send-message", async (req, res) => {
     try {
-      const { initData, targetTelegramId, text } = req.body || {};
+      const { initData, targetTelegramId, text, photoUrl, buttonText, buttonUrl } = req.body || {};
       const botToken = process.env.TELEGRAM_BOT_TOKEN;
 
       if (!text || typeof text !== "string" || !text.trim()) {
@@ -376,7 +432,11 @@ async function startServer() {
         });
       }
 
-      const sendResult = await sendTelegramBotMessage(recipientId, text.trim(), botToken);
+      const sendResult = await sendTelegramBotMessage(recipientId, text.trim(), botToken, {
+        photoUrl: typeof photoUrl === "string" ? photoUrl.trim() : "",
+        buttonText: typeof buttonText === "string" ? buttonText.trim() : "🚀 Open GRMF Fi Mini App",
+        buttonUrl: typeof buttonUrl === "string" ? buttonUrl.trim() : "https://t.me/Grmf_fibot/Grmf"
+      });
 
       if (!sendResult.ok) {
         // If user blocked the bot (403), update database permission status to revoked/declined
@@ -399,10 +459,12 @@ async function startServer() {
         });
       }
 
+      const nowTs = Date.now();
       await setDoc(
         recipientDocRef,
         {
-          lastBotMessageSentAt: Date.now()
+          lastBotMessageSentAt: nowTs,
+          lastAdminNotificationSentAt: nowTs
         },
         { merge: true }
       );
