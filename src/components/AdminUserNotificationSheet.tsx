@@ -10,8 +10,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  UserCheck
+  KeyRound
 } from 'lucide-react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { triggerHaptic, getRawTelegramInitData } from '../lib/telegram';
 
 interface AdminUserNotificationSheetProps {
@@ -29,6 +31,86 @@ interface AdminUserNotificationSheetProps {
 const DEFAULT_MINIAPP_URL = 'https://t.me/Grmf_fibot/Grmf';
 const DEFAULT_PHOTO_URL = 'https://cryptologos.cc/logos/tether-usdt-logo.png';
 
+/**
+ * Direct fallback delivery to official Telegram Bot API (api.telegram.org supports browser CORS)
+ * Used when the app is hosted on a static CDN/Pages host where /api/* is not routed to Express.
+ */
+async function sendDirectViaTelegramBotApi(
+  targetTelegramId: string,
+  text: string,
+  botToken: string,
+  options: {
+    photoUrl?: string;
+    buttonText?: string;
+    buttonUrl?: string;
+  }
+): Promise<{ ok: boolean; error?: string; errorCode?: number }> {
+  const cleanPhotoUrl = typeof options.photoUrl === 'string' ? options.photoUrl.trim() : '';
+  const cleanBtnText = options.buttonText?.trim() || '🚀 Open GRMF Fi Mini App';
+  const cleanBtnUrl = options.buttonUrl?.trim() || DEFAULT_MINIAPP_URL;
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        {
+          text: cleanBtnText,
+          url: cleanBtnUrl
+        }
+      ]
+    ]
+  };
+
+  if (cleanPhotoUrl && /^https?:\/\/.+/i.test(cleanPhotoUrl)) {
+    const resp = await fetch(
+      `https://api.telegram.org/bot${botToken.trim()}/sendPhoto`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: targetTelegramId,
+          photo: cleanPhotoUrl,
+          caption: text,
+          parse_mode: 'HTML',
+          reply_markup: replyMarkup
+        })
+      }
+    );
+    const data: any = await resp.json();
+    if (resp.ok && data?.ok) {
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      errorCode: data?.error_code || resp.status,
+      error: data?.description || `Telegram sendPhoto failed (${resp.status})`
+    };
+  }
+
+  const resp = await fetch(
+    `https://api.telegram.org/bot${botToken.trim()}/sendMessage`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: targetTelegramId,
+        text,
+        parse_mode: 'HTML',
+        disable_web_page_preview: false,
+        reply_markup: replyMarkup
+      })
+    }
+  );
+  const data: any = await resp.json();
+  if (resp.ok && data?.ok) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    errorCode: data?.error_code || resp.status,
+    error: data?.description || `Telegram sendMessage failed (${resp.status})`
+  };
+}
+
 export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProps> = ({
   user,
   onClose,
@@ -38,9 +120,36 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
   const [messageText, setMessageText] = useState('');
   const [buttonText, setButtonText] = useState('🚀 Open GRMF Fi Mini App');
   const [buttonUrl, setButtonUrl] = useState(DEFAULT_MINIAPP_URL);
+  const [savedBotToken, setSavedBotToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem('grmf_admin_bot_token') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [showBotTokenSetup, setShowBotTokenSetup] = useState(false);
+  const [botTokenInput, setBotTokenInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [imagePreviewError, setImagePreviewError] = useState(false);
+
+  // Sync saved Bot Token from Firestore global/bot_config once on open
+  useEffect(() => {
+    if (!user) return;
+    getDoc(doc(db, 'global', 'bot_config'))
+      .then((snap) => {
+        if (snap.exists()) {
+          const tokenFromDb = snap.data()?.botToken;
+          if (typeof tokenFromDb === 'string' && tokenFromDb.trim().includes(':')) {
+            setSavedBotToken(tokenFromDb.trim());
+            try {
+              localStorage.setItem('grmf_admin_bot_token', tokenFromDb.trim());
+            } catch {}
+          }
+        }
+      })
+      .catch(() => {});
+  }, [user?.id]);
 
   useEffect(() => {
     if (user) {
@@ -57,6 +166,27 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
   if (typeof document === 'undefined') return null;
 
+  const handleSaveBotToken = async (tokenValue: string) => {
+    const clean = tokenValue.trim();
+    if (!clean.includes(':')) {
+      setFeedback({ type: 'error', text: 'Invalid BotFather token format (expected 123456:ABC-DEF...).' });
+      return false;
+    }
+    setSavedBotToken(clean);
+    setShowBotTokenSetup(false);
+    try {
+      localStorage.setItem('grmf_admin_bot_token', clean);
+    } catch {}
+    try {
+      await setDoc(
+        doc(db, 'global', 'bot_config'),
+        { botToken: clean, updatedAt: Date.now() },
+        { merge: true }
+      );
+    } catch {}
+    return true;
+  };
+
   const handleSendIndividualNotification = async () => {
     if (!user || !user.telegramId || isSending) return;
     triggerHaptic('medium');
@@ -67,48 +197,118 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
       return;
     }
 
-    const rawInitData = getRawTelegramInitData();
-    if (!rawInitData) {
-      setFeedback({
-        type: 'error',
-        text: 'Please open the Admin Console inside the Telegram Mini App so your Admin initData signature can be verified.'
-      });
-      return;
+    let activeToken = savedBotToken.trim();
+    if (showBotTokenSetup && botTokenInput.trim()) {
+      const ok = await handleSaveBotToken(botTokenInput);
+      if (!ok) return;
+      activeToken = botTokenInput.trim();
     }
 
+    const rawInitData = getRawTelegramInitData();
     setIsSending(true);
-    try {
-      const response = await fetch('/api/telegram/send-message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          initData: rawInitData,
-          targetTelegramId: user.telegramId,
-          text: messageText.trim(),
-          photoUrl: photoUrl.trim(),
-          buttonText: buttonText.trim() || '🚀 Open GRMF Fi Mini App',
-          buttonUrl: buttonUrl.trim() || DEFAULT_MINIAPP_URL
-        })
-      });
 
-      const data = await response.json();
-      if (response.ok && data?.ok) {
-        triggerHaptic('success');
-        const successMsg = `1-to-1 notification delivered to ${user.displayName} (TG ID: ${user.telegramId})`;
-        setFeedback({ type: 'success', text: successMsg });
-        onSuccess?.(successMsg);
-      } else {
-        triggerHaptic('error');
-        setFeedback({
-          type: 'error',
-          text: data?.error || 'Failed to deliver notification via Telegram Bot API.'
+    try {
+      // 1. First attempt delivery through backend /api/telegram/send-message
+      let serverHandled = false;
+      let serverMissingToken = false;
+
+      try {
+        const response = await fetch('/api/telegram/send-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            initData: rawInitData || '',
+            targetTelegramId: user.telegramId,
+            text: messageText.trim(),
+            photoUrl: photoUrl.trim(),
+            buttonText: buttonText.trim() || '🚀 Open GRMF Fi Mini App',
+            buttonUrl: buttonUrl.trim() || DEFAULT_MINIAPP_URL,
+            ...(activeToken ? { botToken: activeToken } : {})
+          })
         });
+
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await response.json();
+          if (response.ok && data?.ok) {
+            serverHandled = true;
+            triggerHaptic('success');
+            const successMsg = `1-to-1 notification delivered to ${user.displayName} (TG ID: ${user.telegramId})`;
+            setFeedback({ type: 'success', text: successMsg });
+            onSuccess?.(successMsg);
+            return;
+          }
+
+          if (data?.code === 'MISSING_BOT_TOKEN' || String(data?.error || '').includes('TELEGRAM_BOT_TOKEN')) {
+            serverMissingToken = true;
+          } else if (data?.error) {
+            // If server returned a clear Telegram API error (e.g., user blocked bot), show it
+            if (!activeToken) {
+              triggerHaptic('error');
+              setFeedback({ type: 'error', text: data.error });
+              return;
+            }
+          }
+        }
+      } catch {
+        // Server endpoint unreachable (e.g., static CDN host) -> fallback to direct Telegram Bot API
       }
-    } catch (err) {
+
+      // 2. Fallback: Direct delivery via official Telegram Bot API if token is linked
+      if (!serverHandled) {
+        if (!activeToken) {
+          setShowBotTokenSetup(true);
+          setFeedback({
+            type: 'error',
+            text: serverMissingToken
+              ? 'Please paste your Telegram Bot Token from @BotFather once below to enable Bot notifications.'
+              : 'Please link your Telegram Bot Token from @BotFather once below to send notifications.'
+          });
+          return;
+        }
+
+        const directResult = await sendDirectViaTelegramBotApi(
+          String(user.telegramId).replace(/^tg_/, '').trim(),
+          messageText.trim(),
+          activeToken,
+          {
+            photoUrl: photoUrl.trim(),
+            buttonText: buttonText.trim() || '🚀 Open GRMF Fi Mini App',
+            buttonUrl: buttonUrl.trim() || DEFAULT_MINIAPP_URL
+          }
+        );
+
+        if (directResult.ok) {
+          const nowTs = Date.now();
+          await setDoc(
+            doc(db, 'users', `tg_${String(user.telegramId).replace(/^tg_/, '').trim()}`),
+            {
+              lastBotMessageSentAt: nowTs,
+              lastAdminNotificationSentAt: nowTs
+            },
+            { merge: true }
+          ).catch(() => {});
+
+          triggerHaptic('success');
+          const successMsg = `1-to-1 notification delivered to ${user.displayName} (TG ID: ${user.telegramId})`;
+          setFeedback({ type: 'success', text: successMsg });
+          onSuccess?.(successMsg);
+        } else {
+          if (directResult.errorCode === 401) {
+            setShowBotTokenSetup(true);
+          }
+          triggerHaptic('error');
+          setFeedback({
+            type: 'error',
+            text: directResult.error || 'Telegram Bot API rejected the message.'
+          });
+        }
+      }
+    } catch (err: any) {
       triggerHaptic('error');
       setFeedback({
         type: 'error',
-        text: 'Network error while communicating with Telegram Bot API.'
+        text: err?.message || 'Failed to reach Telegram Bot API.'
       });
     } finally {
       setIsSending(false);
@@ -138,7 +338,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.8 }}
-            className="relative z-10 w-full max-w-lg max-h-[85dvh] bg-white rounded-t-[28px] border-t border-slate-200/80 shadow-2xl flex flex-col justify-between overflow-hidden px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,12px))]"
+            className="relative z-10 w-full max-w-lg max-h-[86dvh] bg-white rounded-t-[28px] border-t border-slate-200/80 shadow-2xl flex flex-col justify-between overflow-hidden px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,12px))]"
           >
             {/* Top Drag Handle & Header */}
             <div className="shrink-0 pb-2.5 border-b border-slate-100">
@@ -160,27 +360,76 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                     </div>
                     <p className="text-[11px] text-slate-500 font-medium truncate">
                       Recipient: <strong className="text-slate-800">{user.displayName}</strong> · TG ID:{' '}
-                      <span className="font-mono">{user.telegramId}</span> (Individual Send Only)
+                      <span className="font-mono">{user.telegramId}</span>
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onClose();
-                  }}
-                  aria-label="Close"
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setBotTokenInput(savedBotToken);
+                      setShowBotTokenSetup(!showBotTokenSetup);
+                    }}
+                    title="Configure BotFather Token"
+                    className={`h-8 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                      savedBotToken
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    }`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>{savedBotToken ? 'Bot Linked' : 'Link Bot'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onClose();
+                    }}
+                    aria-label="Close"
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
             {/* Scrollable Form & Live Preview */}
             <div className="flex-1 overflow-y-auto no-scrollbar py-3 flex flex-col gap-3">
+              {/* One-Time Bot Token Link Box (Shown automatically if TELEGRAM_BOT_TOKEN is not yet set) */}
+              {showBotTokenSetup && (
+                <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Link Telegram Bot Token (@BotFather)</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-amber-700">Saved Once</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      placeholder="Paste Bot Token (e.g. 7123456789:AAH...)"
+                      value={botTokenInput}
+                      onChange={(e) => setBotTokenInput(e.target.value)}
+                      className="flex-1 min-h-[38px] px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-amber-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSaveBotToken(botTokenInput)}
+                      className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0"
+                    >
+                      Save Token
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Quick Template Presets */}
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button

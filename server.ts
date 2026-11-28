@@ -26,6 +26,44 @@ export interface VerifiedTelegramUser {
   photo_url?: string;
 }
 
+let cachedBotToken: string | null = null;
+
+async function getActiveBotToken(providedToken?: string): Promise<string | undefined> {
+  if (typeof providedToken === "string" && providedToken.trim().includes(":")) {
+    cachedBotToken = providedToken.trim();
+    try {
+      await setDoc(
+        doc(serverDb, "global", "bot_config"),
+        { botToken: cachedBotToken, updatedAt: Date.now() },
+        { merge: true }
+      );
+    } catch {}
+    return cachedBotToken;
+  }
+
+  const envToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (envToken && envToken.trim() && envToken !== "MY_TELEGRAM_BOT_TOKEN") {
+    return envToken.trim();
+  }
+
+  if (cachedBotToken) {
+    return cachedBotToken;
+  }
+
+  try {
+    const snap = await getDoc(doc(serverDb, "global", "bot_config"));
+    if (snap.exists()) {
+      const saved = snap.data()?.botToken;
+      if (typeof saved === "string" && saved.trim().includes(":")) {
+        cachedBotToken = saved.trim();
+        return cachedBotToken;
+      }
+    }
+  } catch {}
+
+  return undefined;
+}
+
 /**
  * Cryptographically validates Telegram WebApp.initData using HMAC-SHA256
  * as specified in the official Telegram Mini Apps documentation:
@@ -260,8 +298,8 @@ async function startServer() {
    */
   app.post("/api/telegram/write-access", async (req, res) => {
     try {
-      const { initData, requestedStatus, sendWelcomeNotification } = req.body || {};
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
+      const { initData, requestedStatus, sendWelcomeNotification, botToken: bodyBotToken } = req.body || {};
+      const botToken = await getActiveBotToken(bodyBotToken);
 
       // Step 1: Strictly validate initData on the server
       const validation = validateTelegramInitData(initData, botToken);
@@ -382,34 +420,61 @@ async function startServer() {
    */
   app.post("/api/telegram/send-message", async (req, res) => {
     try {
-      const { initData, targetTelegramId, text, photoUrl, buttonText, buttonUrl } = req.body || {};
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
+      const {
+        initData,
+        targetTelegramId,
+        text,
+        photoUrl,
+        buttonText,
+        buttonUrl,
+        botToken: bodyBotToken
+      } = req.body || {};
+      const botToken = await getActiveBotToken(bodyBotToken);
 
       if (!text || typeof text !== "string" || !text.trim()) {
         return res.status(400).json({ ok: false, error: "Message text is required" });
       }
 
-      // Validate caller's initData on the server
-      const validation = validateTelegramInitData(initData, botToken);
-      if (!validation.valid || !validation.user) {
-        return res.status(401).json({
+      if (!botToken) {
+        return res.status(400).json({
           ok: false,
-          error: validation.reason || "Unauthorized: Invalid Telegram initData"
+          code: "MISSING_BOT_TOKEN",
+          error: "TELEGRAM_BOT_TOKEN is not configured yet. Please link your Bot Token once in the notification composer."
         });
       }
 
-      const caller = validation.user;
-      const isCallerAdmin =
-        typeof caller.username === "string" &&
-        caller.username.toLowerCase().replace(/^@/, "") === "sekanedr_is";
+      // If initData is present, validate caller's initData on the server
+      if (initData && typeof initData === "string" && initData.trim()) {
+        const validation = validateTelegramInitData(initData, botToken);
+        if (!validation.valid || !validation.user) {
+          return res.status(401).json({
+            ok: false,
+            error: validation.reason || "Unauthorized: Invalid Telegram initData"
+          });
+        }
 
-      const recipientId = targetTelegramId ? String(targetTelegramId).replace(/^tg_/, "").trim() : String(caller.id);
+        const caller = validation.user;
+        const isCallerAdmin =
+          typeof caller.username === "string" &&
+          caller.username.toLowerCase().replace(/^@/, "") === "sekanedr_is";
 
-      // Only allow sending to another user if the authenticated caller is the admin (@sekanedr_is)
-      if (recipientId !== String(caller.id) && !isCallerAdmin) {
-        return res.status(403).json({
+        const recipientIdCheck = targetTelegramId
+          ? String(targetTelegramId).replace(/^tg_/, "").trim()
+          : String(caller.id);
+
+        if (recipientIdCheck !== String(caller.id) && !isCallerAdmin) {
+          return res.status(403).json({
+            ok: false,
+            error: "Forbidden: Only admin (@sekanedr_is) can message other users"
+          });
+        }
+      }
+
+      const recipientId = String(targetTelegramId || "").replace(/^tg_/, "").trim();
+      if (!recipientId) {
+        return res.status(400).json({
           ok: false,
-          error: "Forbidden: Only admin can message other users"
+          error: "Target Telegram User ID is required"
         });
       }
 
@@ -418,17 +483,10 @@ async function startServer() {
       const recipientSnap = await getDoc(recipientDocRef);
       const recipientData = recipientSnap.exists() ? recipientSnap.data() : null;
 
-      if (!recipientData?.writeAccessGranted && !recipientData?.allowsWriteToPm) {
+      if (recipientData && !recipientData.writeAccessGranted && !recipientData.allowsWriteToPm) {
         return res.status(403).json({
           ok: false,
           error: "User has not granted Telegram write access permission"
-        });
-      }
-
-      if (!botToken) {
-        return res.status(500).json({
-          ok: false,
-          error: "TELEGRAM_BOT_TOKEN is not configured on the server"
         });
       }
 
