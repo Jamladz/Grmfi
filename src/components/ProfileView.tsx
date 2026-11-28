@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { User, Shield, Wallet, ChevronRight, Trophy, Zap, Star, FileText } from 'lucide-react';
 import { TOKENS } from '../data/tokens';
+import { Token } from '../types';
 import { AchievementsModal } from './AchievementsModal';
 import { RanksModal } from './RanksModal';
 import { WhitepaperModal } from './WhitepaperModal';
+import { TokenAssetSheet } from './TokenAssetSheet';
 import { HomeScreenShortcutMenuItem } from './HomeScreenShortcutMenuItem';
 import { TelegramWriteAccessMenuItem } from './TelegramWriteAccessMenuItem';
 import { getUserTotalXp, getUserLevelInfo } from '../lib/levelSystem';
@@ -15,12 +17,20 @@ interface ProfileViewProps {
   userProfile: any;
   isAdmin?: boolean;
   onOpenAdmin?: () => void;
+  onSelectTokenForSwap?: (symbol: string) => void;
 }
 
-export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile, isAdmin, onOpenAdmin }) => {
+export const ProfileView: React.FC<ProfileViewProps> = ({
+  balances,
+  userProfile,
+  isAdmin,
+  onOpenAdmin,
+  onSelectTokenForSwap
+}) => {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isRanksOpen, setIsRanksOpen] = useState(false);
   const [isWhitepaperOpen, setIsWhitepaperOpen] = useState(false);
+  const [selectedToken, setSelectedToken] = useState<Token | null>(null);
 
   const rawUsername = userProfile?.username || userProfile?.telegramUsername || 'user';
   const displayUsername = rawUsername.startsWith('@') ? rawUsername : `@${rawUsername}`;
@@ -30,6 +40,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
     .filter(Boolean) as typeof TOKENS;
 
   const realBalances = userProfile?.realBalances || { GRMF: 0 };
+
+  const getTokenBalance = (symbol: string) => {
+    const realVal = realBalances[symbol] || 0;
+    const betaVal = balances[symbol] || 0;
+    return Math.max(realVal, betaVal);
+  };
 
   const totalXp = getUserTotalXp(userProfile);
   const levelInfo = getUserLevelInfo(totalXp);
@@ -58,6 +74,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
     triggerHaptic('light');
     setIsAchievementsOpen(false);
     setIsWhitepaperOpen(false);
+    setSelectedToken(null);
     setIsRanksOpen(true);
   };
 
@@ -65,6 +82,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
     triggerHaptic('light');
     setIsRanksOpen(false);
     setIsWhitepaperOpen(false);
+    setSelectedToken(null);
     setIsAchievementsOpen(true);
   };
 
@@ -72,7 +90,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
     triggerHaptic('light');
     setIsRanksOpen(false);
     setIsAchievementsOpen(false);
+    setSelectedToken(null);
     setIsWhitepaperOpen(true);
+  };
+
+  const openTokenSheet = (token: Token) => {
+    triggerHaptic('light');
+    setIsRanksOpen(false);
+    setIsAchievementsOpen(false);
+    setIsWhitepaperOpen(false);
+    setSelectedToken(token);
   };
 
   return (
@@ -163,27 +190,30 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
         </div>
       </div>
 
-      {/* Unified Global Assets Ledger */}
+      {/* Unified Global Assets Ledger (Tap any token to open 50% Action Sheet) */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-2xs">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-slate-400" />
             <h2 className="text-sm font-extrabold text-slate-900">Portfolio Balances</h2>
           </div>
-          <span className="text-xs text-slate-400 font-medium">Mainnet & Testnet</span>
+          <span className="text-xs text-slate-400 font-medium">Tap asset to manage</span>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 -mx-2">
           {displayedTokens.map(token => {
-            const realVal = realBalances[token.symbol] || 0;
-            const betaVal = balances[token.symbol] || 0;
-            const balance = Math.max(realVal, betaVal);
+            const balance = getTokenBalance(token.symbol);
             const value = (balance * (token.priceUsd || 0)).toFixed(2);
 
             return (
-              <div key={token.id} className="py-3 first:pt-1 last:pb-0 flex items-center justify-between">
+              <button
+                key={token.id}
+                type="button"
+                onClick={() => openTokenSheet(token)}
+                className="w-full min-h-[56px] px-2 py-3 first:pt-2 last:pb-2 flex items-center justify-between hover:bg-slate-50/90 rounded-2xl transition-all active:scale-[0.99] cursor-pointer text-left group"
+              >
                 <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-full flex items-center justify-center overflow-hidden border border-slate-200/60 shrink-0 ${token.iconBg}`}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-slate-200/60 shrink-0 ${token.iconBg}`}>
                     {token.iconUrl ? (
                       <img src={token.iconUrl} alt={token.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     ) : (
@@ -191,17 +221,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
                     )}
                   </div>
                   <div>
-                    <span className="text-slate-900 font-bold text-xs block">{token.name}</span>
-                    <span className="text-slate-400 text-[11px] font-medium">{token.symbol}</span>
+                    <span className="text-slate-900 font-bold text-xs block group-hover:text-[#0088CC] transition-colors">
+                      {token.name}
+                    </span>
+                    <span className="text-slate-400 text-[11px] font-medium">
+                      {token.symbol}
+                    </span>
                   </div>
                 </div>
-                <div className="text-right font-mono tabular-nums">
-                  <span className="text-slate-900 font-extrabold text-xs block">{balance.toLocaleString()}</span>
-                  <span className="text-[11px] font-medium text-slate-400">
-                    ${value}
-                  </span>
+                <div className="flex items-center gap-2">
+                  <div className="text-right font-mono tabular-nums">
+                    <span className="text-slate-900 font-extrabold text-xs block">{balance.toLocaleString()}</span>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      ${value}
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors shrink-0" />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -242,6 +279,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ balances, userProfile,
           />
         )}
       </div>
+
+      <TokenAssetSheet
+        token={selectedToken}
+        balance={selectedToken ? getTokenBalance(selectedToken.symbol) : 0}
+        userProfile={userProfile}
+        onClose={() => setSelectedToken(null)}
+        onSwapToken={(symbol) => {
+          setSelectedToken(null);
+          onSelectTokenForSwap?.(symbol);
+        }}
+      />
 
       <RanksModal
         isOpen={isRanksOpen}

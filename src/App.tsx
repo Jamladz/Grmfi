@@ -1262,6 +1262,19 @@ function App() {
                 userProfile={userProfile} 
                 isAdmin={isAdmin}
                 onOpenAdmin={() => switchView('admin')}
+                onSelectTokenForSwap={(symbol) => {
+                  const matched = TOKENS.find((t) => t.symbol === symbol);
+                  if (matched) {
+                    if (matched.symbol === 'GRMF') {
+                      setFromToken(matched);
+                    } else {
+                      const grmf = TOKENS.find((t) => t.symbol === 'GRMF');
+                      if (grmf) setFromToken(grmf);
+                      setToToken(matched);
+                    }
+                  }
+                  switchView('swap');
+                }}
               />
             </motion.div>
           )}
