@@ -104,7 +104,7 @@ async function sendTelegramBotNotification(
   const cleanBtnUrl =
     typeof options?.buttonUrl === 'string' && options.buttonUrl.trim()
       ? options.buttonUrl.trim()
-      : 'https://t.me/Grmf_fibot/Grmf';
+      : 'https://t.me/Grmfdex_bot?startapp=ref_tg_1368899842';
 
   const replyMarkup = {
     inline_keyboard: [

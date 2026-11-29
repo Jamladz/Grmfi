@@ -207,7 +207,7 @@ async function sendTelegramBotMessage(
       : "🚀 Open GRMF Fi Mini App";
     const cleanBtnUrl = typeof options?.buttonUrl === "string" && options.buttonUrl.trim()
       ? options.buttonUrl.trim()
-      : "https://t.me/Grmf_fibot/Grmf";
+      : "https://t.me/Grmfdex_bot?startapp=ref_tg_1368899842";
 
     const replyMarkup = {
       inline_keyboard: [
@@ -523,7 +523,7 @@ async function startServer() {
       const sendResult = await sendTelegramBotMessage(recipientId, text.trim(), botToken, {
         photoUrl: typeof photoUrl === "string" ? photoUrl.trim() : "",
         buttonText: typeof buttonText === "string" ? buttonText.trim() : "🚀 Open GRMF Fi Mini App",
-        buttonUrl: typeof buttonUrl === "string" ? buttonUrl.trim() : "https://t.me/Grmf_fibot/Grmf"
+        buttonUrl: typeof buttonUrl === "string" ? buttonUrl.trim() : "https://t.me/Grmfdex_bot?startapp=ref_tg_1368899842"
       });
 
       if (!sendResult.ok) {

@@ -22,7 +22,7 @@ interface UsdtReferralOfferSheetProps {
   onOpenProfileVault: () => void;
 }
 
-const BOT_MINIAPP_BASE_URL = 'https://t.me/Grmf_fibot/Grmf';
+const BOT_MINIAPP_BASE_URL = 'https://t.me/Grmfdex_bot';
 const USDT_LOGO_URL = 'https://cryptologos.cc/logos/tether-usdt-logo.png';
 
 export function isUsdtOfferCompleted(userProfile?: any): boolean {
@@ -68,7 +68,8 @@ export const UsdtReferralOfferSheet: React.FC<UsdtReferralOfferSheetProps> = ({
     : userProfile?.telegramId
       ? `tg_${userProfile.telegramId}`
       : userProfile?.id || auth.currentUser?.uid || 'user';
-  const personalInviteLink = `${BOT_MINIAPP_BASE_URL}?startapp=${encodeURIComponent(canonicalRefCode)}`;
+  const normalizedRefParam = canonicalRefCode.startsWith('ref_') ? canonicalRefCode : `ref_${canonicalRefCode}`;
+  const personalInviteLink = `${BOT_MINIAPP_BASE_URL}?startapp=${encodeURIComponent(normalizedRefParam)}`;
 
   const handleCopyInviteLink = () => {
     triggerHaptic('light');

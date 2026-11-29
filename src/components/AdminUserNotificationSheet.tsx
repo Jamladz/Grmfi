@@ -37,7 +37,8 @@ interface AdminUserNotificationSheetProps {
   onSuccess?: (msg: string) => void;
 }
 
-const DEFAULT_MINIAPP_URL = 'https://t.me/Grmf_fibot/Grmf';
+const CUSTOM_REF_BASE_URL = 'https://t.me/Grmfdex_bot?startapp=ref_tg_1368899842';
+const DEFAULT_MINIAPP_URL = CUSTOM_REF_BASE_URL;
 const DEFAULT_PHOTO_URL = 'https://cryptologos.cc/logos/toncoin-ton-logo.png';
 
 interface DeepLinkRouteConfig {
@@ -56,7 +57,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'presale',
     label: 'Presale Hub',
     labelAr: 'البيع المسبق',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_presale`,
+    url: `${CUSTOM_REF_BASE_URL}_presale`,
     defaultButtonText: '🚀 Join GRMF Presale Now',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
     badgeColor: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
@@ -67,7 +68,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'usdt_offer',
     label: '3 USDT Offer',
     labelAr: 'أوفر 3 USDT',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_usdt_offer`,
+    url: `${CUSTOM_REF_BASE_URL}_usdt_offer`,
     defaultButtonText: '💵 Claim 3.00 USDT Offer',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
     badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
@@ -78,7 +79,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'tasks',
     label: 'Daily Tasks',
     labelAr: 'المهام اليومية',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_tasks`,
+    url: `${CUSTOM_REF_BASE_URL}_tasks`,
     defaultButtonText: '⚡ Open Daily Missions',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
     badgeColor: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
@@ -89,7 +90,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'airdrop',
     label: 'Airdrop & Boosters',
     labelAr: 'الإيردروب والمعززات',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_airdrop`,
+    url: `${CUSTOM_REF_BASE_URL}_airdrop`,
     defaultButtonText: '🏆 Boost Your TGE Airdrop',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
     badgeColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100',
@@ -100,7 +101,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'referrals',
     label: 'Friends Hub',
     labelAr: 'صفحة الإحالات',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_referrals`,
+    url: `${CUSTOM_REF_BASE_URL}_referrals`,
     defaultButtonText: '👥 Invite Friends & Earn',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
     badgeColor: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
@@ -111,7 +112,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'swap',
     label: 'DEX Swap',
     labelAr: 'المبادلة Swap',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_swap`,
+    url: `${CUSTOM_REF_BASE_URL}_swap`,
     defaultButtonText: '🔄 Swap Tokens on DEX',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
     badgeColor: 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200',
@@ -122,7 +123,7 @@ const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
     id: 'profile',
     label: 'Profile & Withdraw',
     labelAr: 'الملف والسحب',
-    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_profile`,
+    url: `${CUSTOM_REF_BASE_URL}_profile`,
     defaultButtonText: '💼 Open Profile & USDT Vault',
     defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
     badgeColor: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
@@ -220,7 +221,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
   const [photoUrl, setPhotoUrl] = useState(DEFAULT_PHOTO_URL);
   const [messageText, setMessageText] = useState('');
   const [buttonText, setButtonText] = useState('🚀 Join GRMF Presale Now');
-  const [buttonUrl, setButtonUrl] = useState(`${DEFAULT_MINIAPP_URL}?startapp=nav_presale`);
+  const [buttonUrl, setButtonUrl] = useState(`${CUSTOM_REF_BASE_URL}_presale`);
   const [savedBotToken, setSavedBotToken] = useState<string>(() => {
     try {
       return localStorage.getItem('grmf_admin_bot_token') || '';
@@ -750,14 +751,14 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
-                    <span>Deep-Link Target URL</span>
+                    <span>Custom Deep-Link URL</span>
                     <span className="text-[10px] font-mono text-emerald-600 font-extrabold">
-                      ?startapp=nav_{selectedDestination}
+                      ref_tg_1368899842_{selectedDestination}
                     </span>
                   </label>
                   <input
                     type="url"
-                    placeholder="https://t.me/Grmf_fibot/Grmf?startapp=nav_presale"
+                    placeholder="https://t.me/Grmfdex_bot?startapp=ref_tg_1368899842_presale"
                     value={buttonUrl}
                     onChange={(e) => setButtonUrl(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-[#0088CC]"
