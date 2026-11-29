@@ -37,9 +37,114 @@ export const PREMIUM_REFERRER_REWARD = 5000;
 export const STANDARD_FRIEND_WELCOME = 1000;
 export const PREMIUM_FRIEND_WELCOME = 2500;
 
+export type DeepLinkDestination =
+  | 'presale'
+  | 'usdt_offer'
+  | 'tasks'
+  | 'airdrop'
+  | 'referrals'
+  | 'swap'
+  | 'profile'
+  | 'whitepaper';
+
+export function parseDeepLinkParam(rawParam: string | null | undefined): DeepLinkDestination | null {
+  if (!rawParam || typeof rawParam !== 'string') return null;
+  const cleaned = rawParam.trim().toLowerCase().replace(/^(nav_|open_|page_|view_)/i, '');
+  switch (cleaned) {
+    case 'presale':
+      return 'presale';
+    case 'usdt_offer':
+    case 'usdt':
+    case 'offer':
+      return 'usdt_offer';
+    case 'tasks':
+    case 'missions':
+      return 'tasks';
+    case 'airdrop':
+    case 'boosters':
+      return 'airdrop';
+    case 'referrals':
+    case 'friends':
+    case 'invite':
+      return 'referrals';
+    case 'swap':
+    case 'dex':
+      return 'swap';
+    case 'profile':
+    case 'vault':
+    case 'withdraw':
+      return 'profile';
+    case 'whitepaper':
+      return 'whitepaper';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Extracts a notification deep-link target (e.g. ?startapp=nav_presale) from Telegram Mini App launch params or URL.
+ */
+export const extractDeepLinkTarget = (): DeepLinkDestination | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const tg = (window as any).Telegram?.WebApp;
+    const candidates: (string | null | undefined)[] = [];
+
+    if (tg?.initDataUnsafe?.start_param) {
+      candidates.push(String(tg.initDataUnsafe.start_param));
+    }
+    if (tg?.initData) {
+      const parsed = new URLSearchParams(tg.initData);
+      candidates.push(parsed.get('start_param'), parsed.get('startapp'));
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    candidates.push(
+      urlParams.get('nav'),
+      urlParams.get('tgWebAppStartParam'),
+      urlParams.get('startapp'),
+      urlParams.get('start')
+    );
+
+    if (window.location.hash) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      candidates.push(
+        hashParams.get('nav'),
+        hashParams.get('tgWebAppStartParam'),
+        hashParams.get('startapp'),
+        hashParams.get('start')
+      );
+      const tgWebAppData = hashParams.get('tgWebAppData');
+      if (tgWebAppData) {
+        const innerParams = new URLSearchParams(tgWebAppData);
+        candidates.push(innerParams.get('start_param'), innerParams.get('startapp'));
+      }
+    }
+
+    try {
+      const sessionRaw = window.sessionStorage?.getItem('__telegram__initParams');
+      if (sessionRaw) {
+        const sessionObj = JSON.parse(sessionRaw);
+        candidates.push(sessionObj?.tgWebAppStartParam);
+        if (sessionObj?.tgWebAppData) {
+          const inner = new URLSearchParams(sessionObj.tgWebAppData);
+          candidates.push(inner.get('start_param'), inner.get('startapp'));
+        }
+      }
+    } catch {}
+
+    for (const candidate of candidates) {
+      const matched = parseDeepLinkParam(candidate);
+      if (matched) return matched;
+    }
+  } catch {}
+  return null;
+};
+
 /**
  * Normalizes a raw start_param / referral parameter into a canonical referrer code.
  * Preserves "tg_<digits>" when the code refers to a Telegram user ID.
+ * Ignores navigation deep-link parameters (e.g. nav_presale, nav_tasks, etc.).
  */
 function normalizeReferralCode(rawParam: string | null | undefined): string | null {
   if (!rawParam || typeof rawParam !== 'string') return null;
@@ -48,10 +153,15 @@ function normalizeReferralCode(rawParam: string | null | undefined): string | nu
     return null;
   }
 
+  // Never treat navigation deep-link parameters as referral codes
+  if (/^(nav_|open_|page_|view_)/i.test(cleaned) || parseDeepLinkParam(cleaned) !== null) {
+    return null;
+  }
+
   // Strip leading "ref_" or "r_" prefix (but preserve "tg_" if present)
   cleaned = cleaned.replace(/^(ref_|r_)/i, '').trim();
 
-  if (!cleaned || cleaned === '12345') return null;
+  if (!cleaned || cleaned === '12345' || parseDeepLinkParam(cleaned) !== null) return null;
 
   // If the remaining string is purely numeric (a Telegram user ID), normalize to "tg_<id>"
   if (/^\d+$/.test(cleaned)) {

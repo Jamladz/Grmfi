@@ -33,7 +33,7 @@ import {
 } from 'firebase/firestore';
 import { grantReward, flattenObjectToDotNotation } from './lib/rewardsEngine';
 import { auth, db } from './lib/firebase';
-import { extractAndStoreReferralCode, processReferral, syncReferralsForUser } from './lib/referrals';
+import { extractAndStoreReferralCode, extractDeepLinkTarget, processReferral, syncReferralsForUser } from './lib/referrals';
 import { awardXP } from './lib/levelSystem';
 
 // Immediately capture referral start parameter from Telegram on script load
@@ -165,12 +165,29 @@ function App() {
   const tg = (window as any).Telegram?.WebApp;
   const tgUser = getTelegramUser();
   
+  const initialDeepLink = extractDeepLinkTarget();
+
   // Official Telegram Mini App Fullscreen initialization
   useEffect(() => {
     initTelegramFullScreen();
   }, []);
 
-  const [activeView, setActiveView] = useState<ActiveView>('swap');
+  const [activeView, setActiveView] = useState<ActiveView>(() => {
+    if (
+      initialDeepLink === 'presale' ||
+      initialDeepLink === 'tasks' ||
+      initialDeepLink === 'airdrop' ||
+      initialDeepLink === 'referrals' ||
+      initialDeepLink === 'swap' ||
+      initialDeepLink === 'profile'
+    ) {
+      return initialDeepLink;
+    }
+    if (initialDeepLink === 'usdt_offer') {
+      return 'referrals';
+    }
+    return 'swap';
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [slippage, setSlippage] = useState<number>(0.5);
   const [deadline, setDeadline] = useState<number>(20);
@@ -204,7 +221,7 @@ function App() {
   const [isTokenSelectOpen, setIsTokenSelectOpen] = useState(false);
   const [selectingSide, setSelectingSide] = useState<'from' | 'to' | null>(null);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
-  const [isWhitepaperOpen, setIsWhitepaperOpen] = useState(false);
+  const [isWhitepaperOpen, setIsWhitepaperOpen] = useState<boolean>(() => initialDeepLink === 'whitepaper');
   const [txState, setTxState] = useState<TransactionState>('idle');
   const [txHash, setTxHash] = useState<string | null>(null);
   const [appError, setAppError] = useState<string | null>(null);
@@ -264,9 +281,11 @@ function App() {
     } : { id: initialDocId };
   });
 
-  const [isUsdtOfferOpen, setIsUsdtOfferOpen] = useState<boolean>(() =>
-    shouldOpenUsdtOffer24h(initialDocId, userProfile)
-  );
+  const [isUsdtOfferOpen, setIsUsdtOfferOpen] = useState<boolean>(() => {
+    if (initialDeepLink === 'usdt_offer') return true;
+    if (initialDeepLink) return false;
+    return shouldOpenUsdtOffer24h(initialDocId, userProfile);
+  });
 
   const [balances, setBalances] = useState<Record<string, number>>(() => {
     try {

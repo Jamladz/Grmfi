@@ -10,11 +10,20 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  KeyRound
+  KeyRound,
+  Rocket,
+  DollarSign,
+  ListTodo,
+  Trophy,
+  Users,
+  ArrowLeftRight,
+  User as UserIcon,
+  Navigation
 } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { triggerHaptic, getRawTelegramInitData } from '../lib/telegram';
+import { DeepLinkDestination } from '../lib/referrals';
 
 interface AdminUserNotificationSheetProps {
   user: {
@@ -29,7 +38,98 @@ interface AdminUserNotificationSheetProps {
 }
 
 const DEFAULT_MINIAPP_URL = 'https://t.me/Grmf_fibot/Grmf';
-const DEFAULT_PHOTO_URL = 'https://cryptologos.cc/logos/tether-usdt-logo.png';
+const DEFAULT_PHOTO_URL = 'https://cryptologos.cc/logos/toncoin-ton-logo.png';
+
+interface DeepLinkRouteConfig {
+  id: DeepLinkDestination;
+  label: string;
+  labelAr: string;
+  url: string;
+  defaultButtonText: string;
+  defaultPhotoUrl: string;
+  badgeColor: string;
+  buildTemplateText: (displayName: string) => string;
+}
+
+const DEEP_LINK_ROUTES: DeepLinkRouteConfig[] = [
+  {
+    id: 'presale',
+    label: 'Presale Hub',
+    labelAr: 'البيع المسبق',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_presale`,
+    defaultButtonText: '🚀 Join GRMF Presale Now',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
+    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
+    buildTemplateText: (name) =>
+      `🚀 <b>GRMF Official Public Presale is Live!</b>\n\nHello <b>${name}</b>!\nSecure your GRMF allocation at the fixed rate <b>1 TON = 500 GRMF</b> with <b>100% instant unlock at TGE</b> and priority listing weight.\n\nTap below to open the Presale page directly:`
+  },
+  {
+    id: 'usdt_offer',
+    label: '3 USDT Offer',
+    labelAr: 'أوفر 3 USDT',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_usdt_offer`,
+    defaultButtonText: '💵 Claim 3.00 USDT Offer',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
+    badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
+    buildTemplateText: (name) =>
+      `💵 <b>3.00 USDT Referral Offer Live!</b>\n\nHello <b>${name}</b>!\nInvite 5/5 new friends to GRMF Fi and claim <b>+3.00 USDT</b> directly in your Profile Vault.`
+  },
+  {
+    id: 'tasks',
+    label: 'Daily Tasks',
+    labelAr: 'المهام اليومية',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_tasks`,
+    defaultButtonText: '⚡ Open Daily Missions',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
+    badgeColor: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
+    buildTemplateText: (name) =>
+      `⚡ <b>24-Hour Daily Missions & Check-In Ready!</b>\n\nHello <b>${name}</b>!\nYour daily on-chain check-in (+100 GRMF) and Mystery Box rewards are ready to claim inside GRMF Fi.`
+  },
+  {
+    id: 'airdrop',
+    label: 'Airdrop & Boosters',
+    labelAr: 'الإيردروب والمعززات',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_airdrop`,
+    defaultButtonText: '🏆 Boost Your TGE Airdrop',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
+    badgeColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100',
+    buildTemplateText: (name) =>
+      `🏆 <b>Maximize Your TGE Listing Allocation!</b>\n\nHello <b>${name}</b>!\nActivate your On-Chain Multiplier Booster Pass to multiply your final TGE share up to <b>6.5x</b> with 100% instant unlock.`
+  },
+  {
+    id: 'referrals',
+    label: 'Friends Hub',
+    labelAr: 'صفحة الإحالات',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_referrals`,
+    defaultButtonText: '👥 Invite Friends & Earn',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
+    badgeColor: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+    buildTemplateText: (name) =>
+      `👥 <b>Invite Friends & Unlock Milestone Chests!</b>\n\nHello <b>${name}</b>!\nShare your personal invite link to earn instant GRMF bonuses, XP, and 3.00 USDT referral rewards.`
+  },
+  {
+    id: 'swap',
+    label: 'DEX Swap',
+    labelAr: 'المبادلة Swap',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_swap`,
+    defaultButtonText: '🔄 Swap Tokens on DEX',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
+    badgeColor: 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200',
+    buildTemplateText: (name) =>
+      `🔄 <b>GRMF Fi DEX Swap Missions Active!</b>\n\nHello <b>${name}</b>!\nComplete your one-time DEX Swap pairs (GRAM, USDT, NOT, DOGS, HMSTR) to boost your wallet score before TGE.`
+  },
+  {
+    id: 'profile',
+    label: 'Profile & Withdraw',
+    labelAr: 'الملف والسحب',
+    url: `${DEFAULT_MINIAPP_URL}?startapp=nav_profile`,
+    defaultButtonText: '💼 Open Profile & USDT Vault',
+    defaultPhotoUrl: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
+    badgeColor: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
+    buildTemplateText: (name) =>
+      `💼 <b>Check Your Profile Portfolio & USDT Vault!</b>\n\nHello <b>${name}</b>!\nReview your Wealth Rank, portfolio balances, and USDT withdrawal status directly in your Profile.`
+  }
+];
 
 /**
  * Direct fallback delivery to official Telegram Bot API (api.telegram.org supports browser CORS)
@@ -116,10 +216,11 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
   onClose,
   onSuccess
 }) => {
+  const [selectedDestination, setSelectedDestination] = useState<DeepLinkDestination>('presale');
   const [photoUrl, setPhotoUrl] = useState(DEFAULT_PHOTO_URL);
   const [messageText, setMessageText] = useState('');
-  const [buttonText, setButtonText] = useState('🚀 Open GRMF Fi Mini App');
-  const [buttonUrl, setButtonUrl] = useState(DEFAULT_MINIAPP_URL);
+  const [buttonText, setButtonText] = useState('🚀 Join GRMF Presale Now');
+  const [buttonUrl, setButtonUrl] = useState(`${DEFAULT_MINIAPP_URL}?startapp=nav_presale`);
   const [savedBotToken, setSavedBotToken] = useState<string>(() => {
     try {
       return localStorage.getItem('grmf_admin_bot_token') || '';
@@ -153,14 +254,14 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
   useEffect(() => {
     if (user) {
+      const defaultRoute = DEEP_LINK_ROUTES[0]; // Presale Hub by default
       setFeedback(null);
       setImagePreviewError(false);
-      setPhotoUrl(DEFAULT_PHOTO_URL);
-      setButtonText('🚀 Open GRMF Fi Mini App');
-      setButtonUrl(DEFAULT_MINIAPP_URL);
-      setMessageText(
-        `🚀 <b>GRMF Fi Official Notification</b>\n\nHello <b>${user.displayName}</b>!\nInvite 5 new friends and claim <b>+3.00 USDT</b> directly to your Profile USDT Vault.`
-      );
+      setSelectedDestination(defaultRoute.id);
+      setPhotoUrl(defaultRoute.defaultPhotoUrl);
+      setButtonText(defaultRoute.defaultButtonText);
+      setButtonUrl(defaultRoute.url);
+      setMessageText(defaultRoute.buildTemplateText(user.displayName));
     }
   }, [user?.id]);
 
@@ -175,6 +276,41 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
   }, []);
 
   if (typeof document === 'undefined') return null;
+
+  const activeRouteConfig =
+    DEEP_LINK_ROUTES.find((r) => r.id === selectedDestination) || DEEP_LINK_ROUTES[0];
+
+  const handleSelectDestination = (route: DeepLinkRouteConfig, applyFullTemplate: boolean) => {
+    triggerHaptic('light');
+    setSelectedDestination(route.id);
+    setButtonUrl(route.url);
+    setButtonText(route.defaultButtonText);
+    if (applyFullTemplate && user) {
+      setPhotoUrl(route.defaultPhotoUrl);
+      setImagePreviewError(false);
+      setMessageText(route.buildTemplateText(user.displayName));
+    }
+  };
+
+  const getRouteIcon = (id: DeepLinkDestination) => {
+    switch (id) {
+      case 'presale':
+        return <Rocket className="w-3.5 h-3.5" />;
+      case 'usdt_offer':
+        return <DollarSign className="w-3.5 h-3.5" />;
+      case 'tasks':
+        return <ListTodo className="w-3.5 h-3.5" />;
+      case 'airdrop':
+        return <Trophy className="w-3.5 h-3.5" />;
+      case 'referrals':
+        return <Users className="w-3.5 h-3.5" />;
+      case 'swap':
+        return <ArrowLeftRight className="w-3.5 h-3.5" />;
+      case 'profile':
+      default:
+        return <UserIcon className="w-3.5 h-3.5" />;
+    }
+  };
 
   const handleSaveBotToken = async (tokenValue: string) => {
     const clean = tokenValue.trim();
@@ -249,6 +385,9 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
       activeToken = botTokenInput.trim();
     }
 
+    const finalButtonUrl = buttonUrl.trim() || activeRouteConfig.url || DEFAULT_MINIAPP_URL;
+    const finalButtonText = buttonText.trim() || activeRouteConfig.defaultButtonText || '🚀 Open GRMF Fi Mini App';
+
     const rawInitData = getRawTelegramInitData();
     setIsSending(true);
 
@@ -266,8 +405,8 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
             targetTelegramId: user.telegramId,
             text: messageText.trim(),
             photoUrl: photoUrl.trim(),
-            buttonText: buttonText.trim() || '🚀 Open GRMF Fi Mini App',
-            buttonUrl: buttonUrl.trim() || DEFAULT_MINIAPP_URL,
+            buttonText: finalButtonText,
+            buttonUrl: finalButtonUrl,
             ...(activeToken ? { botToken: activeToken } : {})
           })
         });
@@ -278,7 +417,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
           if (response.ok && data?.ok) {
             serverHandled = true;
             triggerHaptic('success');
-            const successMsg = `1-to-1 notification delivered to ${user.displayName} (TG ID: ${user.telegramId})`;
+            const successMsg = `1-to-1 notification (${activeRouteConfig.label}) delivered to ${user.displayName}`;
             setFeedback({ type: 'success', text: successMsg });
             onSuccess?.(successMsg);
             return;
@@ -287,7 +426,6 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
           if (data?.code === 'MISSING_BOT_TOKEN' || String(data?.error || '').includes('TELEGRAM_BOT_TOKEN')) {
             serverMissingToken = true;
           } else if (data?.error) {
-            // If server returned a clear Telegram API error (e.g., user blocked bot), show it
             if (!activeToken) {
               triggerHaptic('error');
               setFeedback({ type: 'error', text: data.error });
@@ -318,8 +456,8 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
           activeToken,
           {
             photoUrl: photoUrl.trim(),
-            buttonText: buttonText.trim() || '🚀 Open GRMF Fi Mini App',
-            buttonUrl: buttonUrl.trim() || DEFAULT_MINIAPP_URL
+            buttonText: finalButtonText,
+            buttonUrl: finalButtonUrl
           }
         );
 
@@ -335,7 +473,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
           ).catch(() => {});
 
           triggerHaptic('success');
-          const successMsg = `1-to-1 notification delivered to ${user.displayName} (TG ID: ${user.telegramId})`;
+          const successMsg = `1-to-1 notification (${activeRouteConfig.label}) delivered to ${user.displayName}`;
           setFeedback({ type: 'success', text: successMsg });
           onSuccess?.(successMsg);
         } else {
@@ -383,7 +521,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.8 }}
-            className="relative z-10 w-full max-w-lg max-h-[86dvh] bg-white rounded-t-[28px] border-t border-slate-200/80 shadow-2xl flex flex-col justify-between overflow-hidden px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,12px))]"
+            className="relative z-10 w-full max-w-lg max-h-[88dvh] bg-white rounded-t-[28px] border-t border-slate-200/80 shadow-2xl flex flex-col justify-between overflow-hidden px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,12px))]"
           >
             {/* Top Drag Handle & Header */}
             <div className="shrink-0 pb-2.5 border-b border-slate-100">
@@ -397,10 +535,10 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-sm font-extrabold text-slate-900 truncate">
-                        Send 1-to-1 Telegram Notification
+                        Send 1-to-1 Smart Notification
                       </h3>
                       <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold shrink-0">
-                        Write Access Verified
+                        Deep-Link Ready
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 font-medium truncate">
@@ -486,39 +624,52 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                 </div>
               )}
 
-              {/* Quick Template Presets */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setPhotoUrl('https://cryptologos.cc/logos/tether-usdt-logo.png');
-                    setImagePreviewError(false);
-                    setMessageText(
-                      `💵 <b>3.00 USDT Referral Offer Live!</b>\n\nHello <b>${user.displayName}</b>!\nInvite 5/5 new friends to GRMF Fi and claim <b>+3.00 USDT</b> directly in your Profile Vault.`
-                    );
-                    setButtonText('💵 Claim 3.00 USDT Offer');
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold whitespace-nowrap cursor-pointer"
-                >
-                  3 USDT Offer Template
-                </button>
+              {/* Smart Deep-Link Destination & Template Selector */}
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <Navigation className="w-3.5 h-3.5 text-[#0088CC]" />
+                    <span>Target Page on Open (وجهة فتح التطبيق تلقائياً):</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-[#0088CC] bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
+                    Opens: {activeRouteConfig.label} ({activeRouteConfig.labelAr})
+                  </span>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setPhotoUrl('https://cryptologos.cc/logos/toncoin-ton-logo.png');
-                    setImagePreviewError(false);
-                    setMessageText(
-                      `⚡ <b>Daily DEX Swap & Spin Rewards Ready!</b>\n\nHello <b>${user.displayName}</b>!\nYour 24-hour daily missions and free token spin are ready inside GRMF Fi.`
+                {/* 7 Deep-Link Destination Chips */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {DEEP_LINK_ROUTES.map((route) => {
+                    const isSelected = selectedDestination === route.id;
+                    return (
+                      <button
+                        key={route.id}
+                        type="button"
+                        onClick={() => handleSelectDestination(route, true)}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-extrabold border flex items-center gap-1.5 transition-all cursor-pointer text-left ${
+                          isSelected
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                            : `${route.badgeColor}`
+                        }`}
+                      >
+                        <span className="shrink-0">{getRouteIcon(route.id)}</span>
+                        <div className="min-w-0 leading-tight">
+                          <span className="block truncate">{route.label}</span>
+                          <span
+                            className={`block text-[9.5px] font-bold truncate ${
+                              isSelected ? 'text-sky-300' : 'opacity-75'
+                            }`}
+                          >
+                            {route.labelAr}
+                          </span>
+                        </div>
+                      </button>
                     );
-                    setButtonText('🚀 Open GRMF Fi Mini App');
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold whitespace-nowrap cursor-pointer"
-                >
-                  Daily Missions Template
-                </button>
+                  })}
+                </div>
+
+                <p className="text-[10.5px] text-slate-500 font-medium leading-snug">
+                  Selecting any card above automatically updates the notification template and sets the deep link so the Mini App opens directly on <strong className="text-slate-800">{activeRouteConfig.label} ({activeRouteConfig.labelAr})</strong>.
+                </p>
               </div>
 
               {feedback && (
@@ -582,7 +733,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                 />
               </div>
 
-              {/* Inline Button Text & Mini App URL */}
+              {/* Inline Button Text & Deep-Link Mini App URL */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-bold text-slate-600">
@@ -590,7 +741,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                   </label>
                   <input
                     type="text"
-                    placeholder="🚀 Open GRMF Fi Mini App"
+                    placeholder="🚀 Join GRMF Presale Now"
                     value={buttonText}
                     onChange={(e) => setButtonText(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0088CC]"
@@ -598,12 +749,15 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-slate-600">
-                    Mini App Target Link
+                  <label className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
+                    <span>Deep-Link Target URL</span>
+                    <span className="text-[10px] font-mono text-emerald-600 font-extrabold">
+                      ?startapp=nav_{selectedDestination}
+                    </span>
                   </label>
                   <input
                     type="url"
-                    placeholder="https://t.me/Grmf_fibot/Grmf"
+                    placeholder="https://t.me/Grmf_fibot/Grmf?startapp=nav_presale"
                     value={buttonUrl}
                     onChange={(e) => setButtonUrl(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-[#0088CC]"
@@ -613,12 +767,14 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
               {/* Telegram Bot Message Live Preview */}
               <div className="bg-slate-900 text-white rounded-2xl p-3.5 border border-slate-800 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-1">
                   <span className="font-bold text-sky-400 flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
                     <span>Telegram Bot Preview</span>
                   </span>
-                  <span className="font-mono">To: {user.displayName}</span>
+                  <span className="text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+                    Opens App On: {activeRouteConfig.label} ({activeRouteConfig.labelAr})
+                  </span>
                 </div>
 
                 <div className="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70 flex flex-col gap-2">
@@ -640,7 +796,7 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
 
                 {/* Inline Keyboard Button Preview */}
                 <div className="w-full py-2 px-3 rounded-xl bg-[#0088CC]/25 border border-[#0088CC]/40 text-sky-200 text-xs font-extrabold flex items-center justify-center gap-1.5">
-                  <span>{buttonText || '🚀 Open GRMF Fi Mini App'}</span>
+                  <span>{buttonText || activeRouteConfig.defaultButtonText}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -657,8 +813,8 @@ export const AdminUserNotificationSheet: React.FC<AdminUserNotificationSheetProp
                 <Send className="w-4 h-4" />
                 <span>
                   {isSending
-                    ? `Sending to ${user.displayName}...`
-                    : `Send Notification to ${user.displayName} Only`}
+                    ? `Sending (${activeRouteConfig.label}) to ${user.displayName}...`
+                    : `Send Notification (${activeRouteConfig.labelAr}) to ${user.displayName}`}
                 </span>
               </button>
             </div>
