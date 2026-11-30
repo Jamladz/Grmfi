@@ -148,6 +148,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const partnerTasks = [
     {
+      id: 'partner_meton_mining',
+      label: 'Launch Meton Mining Mini App',
+      subtitle: 'Partner Mining App',
+      url: 'https://t.me/MetonMiningBot/app?startapp=1368899842',
+      reward: 500,
+      xp: 50
+    },
+    {
       id: 'partner_apexpool',
       label: 'Launch ApexPool Mini App',
       subtitle: 'Partner Pool App',
