@@ -41,6 +41,7 @@ extractAndStoreReferralCode();
 
 import { Header } from './components/Header';
 import { SwapCard } from './components/SwapCard';
+import { DexHubView } from './components/DexHubView';
 import { PriceChart } from './components/PriceChart';
 import { PoolCard } from './components/PoolCard';
 import { WalletDrawer } from './components/WalletDrawer';
@@ -1193,9 +1194,9 @@ function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 flex flex-col items-center justify-center overflow-y-auto no-scrollbar py-4"
+              className="flex-1 overflow-y-auto no-scrollbar py-2"
             >
-              <SwapCard 
+              <DexHubView 
                 fromToken={fromToken} 
                 toToken={toToken}
                 fromAmount={fromAmount}
@@ -1227,6 +1228,35 @@ function App() {
                   openWalletSheet();
                 }}
                 slippage={slippage}
+                userProfile={userProfile}
+                onUpdateBalancesAndProfile={(nextBalances, extraFields) => {
+                  setBalances(nextBalances);
+                  if (typeof nextBalances.GRMF === 'number') {
+                    setRealGrmf(nextBalances.GRMF);
+                  }
+                  setUserProfile((prev: any) => {
+                    const updatedReal = {
+                      ...(prev?.realBalances || {}),
+                      ...nextBalances
+                    };
+                    const nextProfile = {
+                      ...(prev || {}),
+                      ...(extraFields || {}),
+                      betaBalances: nextBalances,
+                      realBalances: updatedReal
+                    };
+                    try {
+                      localStorage.setItem('grmf_cached_profile', JSON.stringify(nextProfile));
+                      localStorage.setItem('grmf_cached_balances', JSON.stringify(nextBalances));
+                      localStorage.setItem('grmf_cached_real_grmf', String(updatedReal.GRMF || 0));
+                    } catch (e) {}
+                    return nextProfile;
+                  });
+                }}
+                onSelectPairForSwap={(tokenA, tokenB) => {
+                  setFromToken(tokenA);
+                  setToToken(tokenB);
+                }}
               />
             </motion.div>
           )}
